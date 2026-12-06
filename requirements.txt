@@ -1,0 +1,19 @@
+# Install PyTorch first, with CUDA 12.4 wheels:
+#   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+# Then:  pip install -r requirements.txt
+numpy
+scipy
+pandas
+matplotlib
+seaborn
+scikit-learn
+opencv-python-headless
+pillow
+h5py
+tqdm
+streamlit
+jupyter
+ipykernel
+nbconvert
+kaggle
+requests

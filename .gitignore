@@ -1,0 +1,31 @@
+# Python environment
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Large raw / generated datasets (keep folder placeholders only)
+data/raw/*
+data/processed/*
+data/synthetic/*
+!data/**/.gitkeep
+*.mat
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.zip
+*.tar.gz
+
+# Model checkpoints are large; keep only the final demo weights if needed
+saved_models/*.pth
+!saved_models/.gitkeep
+
+# Secrets and local config
+kaggle.json
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
