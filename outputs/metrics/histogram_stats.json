@@ -1,0 +1,103 @@
+{
+  "example_bird": {
+    "before": {
+      "mean": 0.38229650259017944,
+      "std": 0.1452067345380783,
+      "frac_below_0.05": 0.0011160714285714285,
+      "p5": 0.20108860731124878,
+      "p95": 0.6582849025726318
+    },
+    "after": {
+      "mean": 0.15689638257026672,
+      "std": 0.1673591434955597,
+      "frac_below_0.05": 0.021683673469387755,
+      "p5": 0.06032658740878105,
+      "p95": 0.5451245903968811
+    }
+  },
+  "example_drone": {
+    "before": {
+      "mean": 0.33550068736076355,
+      "std": 0.14066791534423828,
+      "frac_below_0.05": 0.0009566326530612245,
+      "p5": 0.17135708034038544,
+      "p95": 0.5992480516433716
+    },
+    "after": {
+      "mean": 0.14919063448905945,
+      "std": 0.16676180064678192,
+      "frac_below_0.05": 0.044642857142857144,
+      "p5": 0.05140712857246399,
+      "p95": 0.5238742828369141
+    }
+  },
+  "example_clutter": {
+    "before": {
+      "mean": 0.22943414747714996,
+      "std": 0.1744336485862732,
+      "frac_below_0.05": 0.005899234693877551,
+      "p5": 0.0943514034152031,
+      "p95": 0.6655809879302979
+    },
+    "after": {
+      "mean": 0.13142430782318115,
+      "std": 0.20799875259399414,
+      "frac_below_0.05": 0.41262755102040816,
+      "p5": 0.028305422514677048,
+      "p95": 0.6889030933380127
+    }
+  },
+  "aggregate_200_per_class": {
+    "bird": {
+      "raw linear (min-max)": {
+        "noise_floor_mean": 0.006,
+        "target_mean": 0.134,
+        "contrast_target_minus_noise": 0.128
+      },
+      "raw dB (min-max)": {
+        "noise_floor_mean": 0.315,
+        "target_mean": 0.644,
+        "contrast_target_minus_noise": 0.33
+      },
+      "enhanced": {
+        "noise_floor_mean": 0.094,
+        "target_mean": 0.508,
+        "contrast_target_minus_noise": 0.414
+      }
+    },
+    "drone": {
+      "raw linear (min-max)": {
+        "noise_floor_mean": 0.002,
+        "target_mean": 0.067,
+        "contrast_target_minus_noise": 0.065
+      },
+      "raw dB (min-max)": {
+        "noise_floor_mean": 0.293,
+        "target_mean": 0.584,
+        "contrast_target_minus_noise": 0.291
+      },
+      "enhanced": {
+        "noise_floor_mean": 0.088,
+        "target_mean": 0.447,
+        "contrast_target_minus_noise": 0.359
+      }
+    },
+    "clutter": {
+      "raw linear (min-max)": {
+        "noise_floor_mean": 0.001,
+        "target_mean": 0.081,
+        "contrast_target_minus_noise": 0.08
+      },
+      "raw dB (min-max)": {
+        "noise_floor_mean": 0.22,
+        "target_mean": 0.559,
+        "contrast_target_minus_noise": 0.338
+      },
+      "enhanced": {
+        "noise_floor_mean": 0.066,
+        "target_mean": 0.487,
+        "contrast_target_minus_noise": 0.421
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@
 
 **Resume rule:** read this file and `README.md`, then continue from the first `TODO` / `IN_PROGRESS` row. Do not redo `DONE` rows.
 
-**Current status:** Phase 1 complete. Next: Phase 2, task 2.1 (dataset selection and download).
+**Current status:** Phases 1-2 complete. Next: Phase 3, task 3.1 (baseline CNN). Notes for Phase 3: use class weights (train bird 2,429 / drone 1,555 / clutter 1,180), z-score inputs from train statistics, AMP on the 4 GB GPU, `num_workers=0` on Windows first (augmentation is in NumPy).
 
 **Hardware:** NVIDIA GeForce RTX 3050 Laptop GPU, **4 GB VRAM**. Keep batch sizes small (16–32 at 224×224) and use mixed precision (AMP) for ResNet50.
 
@@ -33,13 +33,13 @@
 | 1 | 1.5 | Verify RTX 3050 detected by `torch.cuda.is_available()` | DONE | `scripts/verify_env.py` | `CUDA ready: True`, GPU = NVIDIA GeForce RTX 3050 Laptop GPU, 4.0 GB VRAM, cuDNN 9.1.0; fp32 and AMP fp16 matmul OK. Very first `import torch` was slow (antivirus scanning new DLLs); later runs import in ~25 s, whole check 22 s |
 | 1 | 1.6 | Shared config (paths, classes, seed, device) | DONE | `src/config.py`, `src/__init__.py` | Classes: `bird`, `drone`, `clutter`; unseen debris → anomaly autoencoder |
 | 1 | 1.7 | Initialize `TASK.md` and `README.md` | DONE | `TASK.md`, `README.md` | |
-| 2 | 2.1 | Choose and download open radar micro-Doppler dataset into `data/raw/` | TODO | `scripts/download_data.py` | Candidates in README §3; fallback = physics-based micro-Doppler simulator |
-| 2 | 2.2 | STFT conversion of raw IQ/MAT/CSV signals to spectrograms | TODO | `src/dataset_loader.py` | |
-| 2 | 2.3 | `dataset_loader.py` (PyTorch Dataset, stratified train/val/test split) | TODO | `src/dataset_loader.py` | |
-| 2 | 2.4 | `cv_preprocessing.py`: resize (interpolation), single 3×3 affine matrix, log, gamma, alpha blending | TODO | `src/cv_preprocessing.py` | |
-| 2 | 2.5 | Dual-bird / flock merger (Doppler shift + time offset + alpha blend) | TODO | `src/cv_preprocessing.py` | |
-| 2 | 2.6 | Domain adaptation (frequency scaling for seagull 3–5 Hz / pigeon 7–10 Hz, clutter injection) | TODO | `src/cv_preprocessing.py` | |
-| 2 | 2.7 | Data exploration + before/after histograms + sample figures | TODO | `outputs/histograms/`, `outputs/figures/` | |
+| 2 | 2.1 | Choose and download open radar micro-Doppler dataset into `data/raw/` | DONE | `scripts/download_data.py`, `data/raw/karlsson_77ghz/{index.json, elements.json, subset.npz}` | Chosen: Karlsson et al. 77 GHz FMCW (Zenodo 5845259, CC-BY-4.0): birds incl. seagull/pigeon + real flock label, 6 drones, corner reflector, humans. St Andrews set rejected: one 5.7 GB `.7z` (no partial extraction). Pickle walked with HTTP range requests (never unpickled); 130 measurements / 75,868 segments indexed for 0.1 MB; **6,976 segments downloaded (142.9 MB vs 1,555 MB)**. Zenodo rate limit (429) handled with pacing + `Retry-After`. Block planner fixed to non-overlapping runs (old plan duplicated 83 segments) |
+| 2 | 2.2 | STFT conversion of raw IQ to spectrograms | DONE | `src/dataset_loader.py` (`stft_power`, `segment_to_spectrogram`) | Hann N=64, hop 4, nfft 128 -> 128x49 image, +/-16.5 m/s, 0.52 m/s resolution; per-range-cell STFT summed over 5 cells. Matches `scipy.signal.stft` to 3e-16; 2 kHz test tone lands at 1.99 kHz |
+| 2 | 2.3 | `dataset_loader.py` (cleaning, split, PyTorch Dataset) | DONE | `src/dataset_loader.py`, `data/processed/{spectrograms.npz, build_report.json}` | Removed 83 duplicates, 0 NaN/inf, 21 edge-truncated, 9 low-SNR (<12 dB) -> **6,863 real + 1,200 sim = 8,063**. Dataset's own split leaks (every measurement spans train/val/test) -> **group split by measurement** 70/15/15: train 5,164 / val 1,098 / test 1,081; humans = 720 anomaly-only. Dataset returns 3x224x224 float32 tensors (verified) |
+| 2 | 2.4 | `cv_preprocessing.py`: resize, single 3x3 affine, log, gamma, alpha blending | DONE | `src/cv_preprocessing.py` | Affine = T(t)T(c)R Sh S T(-c), applied as ONE product M^-1 . P over all pixels; matches `cv2.warpAffine` to 3e-6; reflect border (constant fill created a flat-patch shortcut, fixed). Enhancement: clip 99.9% -> r=P/median -> c log(1+r) -> noise suppression -> gamma 0.6 -> alpha 0.7 blend with dB |
+| 2 | 2.5 | Dual-bird / flock merger + existing multi-bird samples | DONE | `src/cv_preprocessing.py` (`merge_two_birds`), `src/radar_sim.py` (`simulate_flock`) | Doppler shift 3-10% band + time offset 5-25% + alpha U(0.4,0.6); multi-bird data = 440 real flock + 300 simulated flock + on-the-fly merges (p=0.25) |
+| 2 | 2.6 | Domain adaptation: wing-beat scaling + clutter injection | DONE | `src/cv_preprocessing.py` (`wingbeat_scale`, `inject_clutter`), `src/radar_sim.py` | Frequency scale 0.75-1.35 about body line (v_tip = 2 pi f theta0 L), clutter beta 0.1-0.3. Simulator calibrated on real data (measured beam envelope FWHM 62 sweeps, SNR 19.7-43.9 dB); Gaussian beam first version gave hard time edges (shortcut risk) -> replaced. 300 sim pigeons, 300 sim flocks, 600 sim wind-blown trash |
+| 2 | 2.7 | Exploration, before/after histograms, sample figures | DONE | `scripts/explore_and_preprocess.py`, `src/plot_style.py`, `outputs/figures/fig01-fig11`, `outputs/histograms/*`, `outputs/metrics/{dataset_card.json, histogram_stats.json}` | All figures inspected. Noise-floor mean raw dB -> enhanced: 0.31 -> 0.09 (-70%), contrast +23-25% for all classes. Finding: drones hover (0 m/s) -> Doppler-shift augmentation needed; class imbalance -> class-weighted loss in Phase 3 |
 | 3 | 3.1 | Baseline custom 2D CNN, built step by step | TODO | `src/models.py`, `src/train.py` | |
 | 3 | 3.2 | Activation / architecture experiments | TODO | `outputs/metrics/` | |
 | 3 | 3.3 | Convolutional autoencoder for anomaly ("else") detection | TODO | `src/models.py`, `src/train_autoencoder.py` | |
