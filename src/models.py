@@ -108,15 +108,46 @@ class DeepCNN(nn.Module):
         return torch.flatten(self.pool(self.features(x)), 1)
 
 
+class ResNet50Classifier(nn.Module):
+    """ImageNet-pretrained ResNet50 with a new 3-class head (Lecture 05 "new classifier").
+
+    backbone: torchvision ResNet50 (conv1 ... layer4 + global average pooling) -> 2048-d
+    head:     Dropout -> Linear 2048 -> 3, replacing the 1000-class ImageNet layer.
+    Same interface as DeepCNN (embed / classifier) so evaluation and kNN code are shared.
+    """
+
+    def __init__(self, n_classes: int = 3, dropout: float = 0.3, pretrained: bool = True):
+        super().__init__()
+        from torchvision.models import ResNet50_Weights, resnet50
+        self.backbone = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2 if pretrained else None)
+        self.backbone.fc = nn.Identity()
+        self.classifier = nn.Sequential(nn.Flatten(), nn.Dropout(dropout), nn.Linear(2048, n_classes))
+
+    def embed(self, x):
+        return self.backbone(x)
+
+    def forward(self, x):
+        return self.classifier(self.embed(x))
+
+    def set_trainable(self, blocks=()) -> None:
+        """Freeze the whole backbone except the named blocks (e.g. ('layer3', 'layer4'))."""
+        for name, p in self.backbone.named_parameters():
+            p.requires_grad = name.split(".")[0] in blocks
+        for p in self.classifier.parameters():
+            p.requires_grad = True
+
+
 def build_cnn(cfg: dict) -> nn.Module:
+    if cfg["arch"] == "resnet50":
+        return ResNet50Classifier(dropout=cfg.get("dropout", 0.3), pretrained=False)   # weights loaded after
     if cfg["arch"] == "baseline":
         return BaselineCNN(batchnorm=cfg.get("batchnorm", False), init=cfg.get("init", "default"),
                            activation=cfg.get("activation", "relu"))
     return DeepCNN(activation=cfg.get("activation", "relu"), dropout=cfg.get("dropout", 0.0))
 
 
-def count_parameters(model: nn.Module) -> int:
-    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+def count_parameters(model: nn.Module, trainable_only: bool = True) -> int:
+    return sum(p.numel() for p in model.parameters() if p.requires_grad or not trainable_only)
 
 
 # ---------------------------------------------------------------------------------------

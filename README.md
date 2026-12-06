@@ -261,7 +261,7 @@ python scripts/verify_env.py
 
 ---
 
-## 7. Phase 3: Step-by-Step Custom CNN and Unknown-Object Detection
+## 7. Model Development: Step-by-Step CNN, Unknown Objects, Tuning and Transfer Learning (Phases 3–4)
 
 All models train on the RTX 3050 (4 GB) with **mixed precision** (`torch.autocast` fp16 + `GradScaler`), batch size **32** at **224 × 224 × 3**, peak VRAM **≤ 846 MB**. Every decision uses the **validation** split; the test split stays untouched until Phase 5. Code: [src/models.py](src/models.py), [src/train.py](src/train.py), [src/train_autoencoder.py](src/train_autoencoder.py).
 
@@ -390,6 +390,116 @@ ROC curves and score histograms: [fig15](outputs/figures/fig15_anomaly_scores.pn
 
 ---
 
+### 7.7 Phase 4 set-up: one engine, same rules
+
+Phase 4 code: [src/engine.py](src/engine.py) (training loop that can resume, worst-case shift evaluation), [src/tune.py](src/tune.py), [src/transfer.py](src/transfer.py), [src/compare_models.py](src/compare_models.py).
+- **Every run keeps the moving-targets-only Doppler shift** (bird and drone, never static clutter), so no model can re-learn the hovering-drone shortcut.
+- **Mixed precision** (fp16 autocast + GradScaler), batch 16 / 32, early stopping on validation macro-F1.
+- **Worst-case shifted scores:** validation drones are shifted to −8, −4, +4, +8 m/s; the *minimum* drone F1 and macro-F1 over the four shifts are reported.
+- **Speed:** augmentation now runs in 2 persistent DataLoader worker processes, each with its own random seed, overlapping the GPU step: 17 s → **10 s per CNN epoch**. Workers receive a lean copy of the dataset (enhanced images + labels only) to fit in the 4 GB of free RAM.
+
+| Phase 4 GPU budget | Minutes |
+|---|---|
+| Hyperparameter search (8 trials, successive halving) | 13.0 |
+| Final retrain of the winning configuration | 3.7 |
+| ResNet50 Stage A (frozen) | 1.8 |
+| ResNet50 Stage B (fine-tuned) | 4.9 |
+| **Total training** | **23.4** (+ ≈ 2 min of evaluation) |
+
+Peak VRAM in Phase 4: **≤ 773 MB** of 4 GB.
+
+### 7.8 Task 4.1: hyperparameter tuning (successive halving)
+
+**Search space** (Lecture 04): learning rate $\eta \in \{10^{-3}, 3\cdot10^{-4}, 10^{-4}\}$, dropout $\in \{0.2, 0.4\}$, optimiser $\in$ {Adam with L2 penalty $\alpha = 10^{-4}$, AdamW with decoupled weight decay $10^{-2}$}, batch size $\in \{16, 32\}$.
+
+- **Adam vs AdamW.** Adam adds the L2 gradient $\alpha w$ *before* dividing by its adaptive denominator $\sqrt{\hat v_t}$, so weights with large gradient history are barely regularised. AdamW applies the Lecture 04 shrink factor $w \leftarrow (1 - \eta\alpha)\,w$ separately from the gradient step ("decoupled weight decay"), so every weight decays equally.
+- **Design.** The 8 trials are a **full 2 × 2 × 2 factorial** over (dropout, optimiser, batch size), with the learning rate balanced across them (3 / 3 / 2 trials), so each factor's average effect can be measured.
+- **Budget = successive halving** (random/grid search with early stopping): round 1 trains all 8 trials for 6 epochs; the best 3 **resume** (same weights, optimiser and scheduler state) up to epoch 20 with patience 4.
+- **Selection score** $= \frac{1}{2}\big(\text{val macro-F1} + \text{worst shifted-drone F1}\big)$: a trial cannot win by being accurate only on hovering drones.
+
+| Trial | lr | Dropout | Optimiser | Batch | Round-1 val F1 | Round-1 worst shifted-drone F1 | Round-1 score | Final (after round 2) val F1 / worst drone F1 / score |
+|---|---|---|---|---|---|---|---|---|
+| **T1** | 1e-3 | 0.2 | Adam | 32 | 0.709 | 0.801 | 0.755 | **0.811 / 0.794 / 0.803** (best epoch 12 of 16) |
+| T2 | 3e-4 | 0.2 | Adam | 16 | 0.755 | 0.747 | 0.751 | early-stopped in round 1 (best epoch 2) |
+| T3 | 1e-4 | 0.2 | AdamW | 32 | 0.700 | 0.765 | 0.732 | |
+| T4 | 3e-4 | 0.2 | AdamW | 16 | 0.752 | 0.769 | **0.761** | 0.805 / 0.798 / 0.802 (best epoch 13 of 17) |
+| T5 | 3e-4 | 0.4 | Adam | 32 | 0.702 | 0.772 | 0.737 | |
+| T6 | 1e-4 | 0.4 | Adam | 16 | 0.696 | 0.777 | 0.737 | |
+| T7 | 1e-3 | 0.4 | AdamW | 32 | 0.656 | 0.790 | 0.723 | |
+| T8 | 1e-3 | 0.4 | AdamW | 16 | 0.754 | 0.744 | 0.749 | |
+
+**Main effects** (mean round-1 score per level, [fig17](outputs/figures/fig17_tuning.png)): lr 3e-4 **0.749** > 1e-3 0.742 > 1e-4 0.734 · dropout 0.2 **0.750** > 0.4 0.736 · batch 16 **0.749** > 32 0.737 · Adam 0.745 ≈ AdamW 0.741.
+- $\eta = 10^{-4}$ is too slow for a 6-epoch budget; lighter dropout (0.2) and smaller batches (more, noisier updates, Lecture 04 mini-batch trade-off) help slightly.
+- **All effects are 1–1.5 points**, smaller than the epoch-to-epoch noise of validation F1 (T1 jumps from 0.53 to 0.77 between epochs 7 and 8), so they are tendencies, not proofs.
+
+**Final retrain.** The winner T1 (Adam, lr $10^{-3}$, dropout 0.2, batch 32) was retrained from scratch with the **same full budget as the Phase 3 baseline** (30 epochs, patience 6): validation macro-F1 **0.831** (best epoch 16 of 22), worst shifted-drone F1 0.808, 3.7 min → [saved_models/tuned_cnn.pth](saved_models/). All 8 trials are logged in [tuning_results.csv](outputs/metrics/tuning_results.csv) / `.json`.
+
+**Honest conclusion:** tuning did **not** beat the Phase 3 baseline (0.841). T1 is almost the baseline's own configuration (dropout 0.2 vs 0.3), which shows the baseline already sits in the best region of this search space; the remaining gap is within validation noise. A bigger architecture-independent gain came from transfer learning (below).
+
+### 7.9 Tasks 4.2–4.3: transfer learning with ResNet50 (Lecture 05)
+
+**Do the Lecture 05 conditions hold?** (1) Same input format: yes, after resizing to 224 × 224 and replicating the grey spectrogram to 3 channels with ImageNet normalisation. (2) Far more data for Task A: yes, 1.28 M ImageNet photos vs 5,164 spectrograms. (3) Useful low-level features: uncertain. Lecture 05 warns that photo-trained models can transfer poorly to spectrograms (negative transfer), so this is tested, not assumed.
+
+**Model** ([src/models.py](src/models.py), `ResNet50Classifier`): torchvision ResNet50 with `IMAGENET1K_V2` weights; the 1000-class layer is replaced by **Dropout 0.3 → Linear 2048 → 3**.
+
+| Stage | Lecture 05 strategy | Trainable / total parameters | Learning rate | Epochs (best) | Val acc | **Val macro-F1** | Recall bird / drone / clutter | GPU time | Peak VRAM |
+|---|---|---|---|---|---|---|---|---|---|
+| **A** | Feature extraction: freeze the whole backbone (incl. BatchNorm statistics), train the new head only | **6,147** / 23,514,179 (= 2048 × 3 + 3) | head $10^{-3}$ | 8 (5) | 0.816 | 0.805 | 0.808 / 0.828 / 0.817 | 1.8 min (13.7 s/epoch) | 606 MB |
+| **B** | Fine-tuning: start from the best Stage-A weights, **unfreeze `layer3` + `layer4`** | **22,069,251** / 23,514,179 | head $10^{-4}$, layer3/4 $10^{-5}$ | 14 (11) | **0.884** | **0.877** | 0.888 / 0.896 / 0.858 | 4.9 min (20.9 s/epoch) | 766 MB |
+
+- **Discriminative learning rates:** the unfrozen pretrained blocks learn 10× slower than the head ($10^{-5}$ vs $10^{-4}$), so the ImageNet filters are adjusted gently instead of being overwritten by the first noisy gradients. The frozen stem (`conv1` … `layer2`) keeps its ImageNet BatchNorm statistics; `layer3`/`layer4` re-estimate theirs on radar data.
+- **Why layer3 *and* layer4:** VRAM was no constraint (benchmark: 706 MB at batch 32), and Lecture 05's hierarchy says the later layers hold the most task-specific (photo-specific) features, the ones least useful for spectrograms.
+- **Stage A shows transfer works:** a linear layer on frozen photo features already reaches 0.805 after 5 epochs. Its validation loss is far calmer (0.47–0.58) than the custom CNNs'.
+- **Stage B is the best model of the project so far:** macro-F1 **0.877**, with smooth curves (validation loss falls steadily from 0.59 to 0.40), still improving slowly when the 14-epoch cap was reached.
+
+### 7.10 Task 4.4: model comparison (validation split)
+
+| Model | Trainable / total params | **Val macro-F1** | **Worst-case macro-F1** (drones shifted) | **Worst-case drone F1** (drones shifted) | Val acc | Recall bird / drone / clutter | Train time | Peak VRAM | Inference |
+|---|---|---|---|---|---|---|---|---|---|
+| Baseline CNN (S5_movers) | 0.39 M / 0.39 M | 0.841 | 0.834 | 0.828 | 0.854 | 0.877 / 0.840 / 0.825 | 8.8 min | 773 MB | 1.6 ms/img |
+| Tuned custom CNN (T1) | 0.39 M / 0.39 M | 0.831 | 0.830 | 0.808 | 0.847 | 0.910 / 0.822 / 0.746 | 3.7 min | 773 MB | 1.6 ms/img |
+| ResNet50 frozen (Stage A) | 0.006 M / 23.5 M | 0.805 | 0.791 | 0.806 | 0.816 | 0.808 / 0.828 / 0.817 | 1.8 min | 606 MB | 3.0 ms/img |
+| **ResNet50 fine-tuned (Stage B)** | 22.1 M / 23.5 M | **0.877** | **0.864** | **0.839** | **0.884** | 0.888 / 0.896 / 0.858 | 6.7 min (A + B) | 766 MB | 3.0 ms/img |
+
+Figure: [fig16_model_comparison.png](outputs/figures/fig16_model_comparison.png). Data: [model_comparison.csv](outputs/metrics/model_comparison.csv) / `.json`.
+
+- **Fine-tuned ResNet50 is best on every metric**: +3.6 points validation macro-F1 and +3.0 points worst-case macro-F1 over the baseline, the highest drone recall (0.896), and it keeps **0.839** drone F1 even when every validation drone flies at ±8 m/s.
+- Its confusion matrix (rows = true bird / drone / clutter) `[[462, 34, 24], [21, 303, 14], [9, 25, 206]]` vs the baseline's `[[456, 13, 51], [37, 284, 17], [2, 40, 198]]`: far fewer birds called clutter (24 vs 51) and drones called birds (21 vs 37).
+- **Cost:** 60× more parameters and about 2× slower inference (3.0 vs 1.6 ms per spectrogram), still ≈ 330 spectrograms per second on a laptop GPU, far faster than the radar's 10 Hz scan rate.
+- Selected for Phase 5 / the demo: **`saved_models/resnet50_finetuned.pth`** (classification), with the S3-feature kNN detector kept for unknown objects (§7.11).
+
+### 7.11 Does ResNet50 improve unknown-object detection?
+
+Same protocol as §7.5 (kNN, $k = 10$, threshold = 95th percentile of validation known-class scores, 720 unseen humans):
+
+| Features used for the kNN distance | Dim | **AUROC** | Humans detected @ 5% false alarms (walk / run) |
+|---|---|---|---|
+| **S3 custom CNN (Phase 3)** | 256 | **0.873** | **40.8%** (32.6% / 50.0%) |
+| Tuned custom CNN | 256 | 0.803 | 20.3% (11.3% / 30.3%) |
+| ResNet50 ImageNet features (frozen) | 2048 | 0.728 | 15.1% (19.5% / 10.3%) |
+| ResNet50 fine-tuned features | 2048 | 0.688 | 19.2% (5.3% / 34.7%) |
+
+**No: S3 stays the best unknown-object detector.** The better a model is trained to be invariant (Doppler shifts, clutter overlays, merges), the more it maps *any* moving target into the known clusters, people included: tuned CNN 0.803 → fine-tuned ResNet50 0.688. Plain ImageNet features (0.728) describe photo textures, not radar motion. This is a genuine trade-off: **invariance helps classification but hurts novelty detection**, so the system uses two models: ResNet50 to classify, S3 features to flag unknowns.
+
+### 7.12 Saved artefacts (Phase 4)
+
+| File | Content |
+|---|---|
+| `saved_models/tuned_cnn.pth` | tuned custom CNN (T1, full-budget retrain) |
+| `saved_models/resnet50_frozen.pth` | ResNet50 Stage A (feature extraction) |
+| `saved_models/resnet50_finetuned.pth` | **ResNet50 Stage B (best classifier)** |
+| `outputs/metrics/tuning_results.{csv,json}` | all 8 trials, round-1 and final scores, main effects, final retrain |
+| `outputs/metrics/transfer_results.json` | both stages: histories, recall, shifted scores, kNN anomaly results |
+| `outputs/metrics/model_comparison.{csv,json}` | four-model comparison incl. confusion matrices |
+
+```bash
+.venv\Scripts\python -m src.tune               # search + final retrain (~17 GPU-min)
+.venv\Scripts\python -m src.transfer           # ResNet50 Stage A + B + kNN test (~8 min)
+.venv\Scripts\python -m src.compare_models     # comparison table + fig16 (~2 min)
+```
+
+---
+
 ## 8. Project Structure
 
 ```
@@ -407,17 +517,21 @@ airport_radar_bird_detection/
 │   ├── models.py             # BaselineCNN (S1/S2), DeepCNN (S3-S5), ConvAutoencoder, He init
 │   ├── train.py              # step-by-step CNN runs, AMP, early stopping, Doppler diagnostic
 │   ├── train_autoencoder.py  # autoencoder + softmax / Mahalanobis / kNN unknown-object scores
-│   ├── tune.py, transfer.py  (Phase 4)
+│   ├── engine.py             # Phase 4 training loop (resumable), worker loaders, shifted evaluation
+│   ├── tune.py               # successive-halving hyperparameter search + final retrain
+│   ├── transfer.py           # ResNet50 Stage A (frozen) / Stage B (fine-tuned) + kNN test
+│   ├── compare_models.py     # four-model comparison table and fig16
 │   └── evaluate.py           (Phase 5)
 ├── scripts/
 │   ├── verify_env.py               # GPU / library check
+│   ├── verify_phase3.py / verify_phase4.py   # recompute saved models' metrics
 │   ├── download_data.py            # partial range-request download from Zenodo
 │   └── explore_and_preprocess.py   # build dataset, dataset card, all Phase 2 figures
 ├── outputs/
-│   ├── figures/        # fig01-fig11 (exploration + preprocessing), fig12-fig15 (Phase 3)
+│   ├── figures/        # fig01-fig11 (exploration + preprocessing), fig12-fig15 (Phase 3), fig16-fig17 (Phase 4)
 │   ├── histograms/     # before/after pixel histograms
-│   └── metrics/        # dataset_card.json, histogram_stats.json, phase3/ (run histories, diagnostic, anomaly)
-├── saved_models/       # baseline_cnn.pth, anomaly_ae.pth, anomaly_knn.pt, phase3/*.pth (git-ignored)
+│   └── metrics/        # dataset_card.json, histogram_stats.json, phase3/ (run histories, diagnostic, anomaly), tuning_results, transfer_results, model_comparison
+├── saved_models/       # baseline_cnn, tuned_cnn, resnet50_{frozen,finetuned}.pth, anomaly_ae.pth, anomaly_knn.pt, phase3/ (git-ignored)
 ├── MIAI504_Radar_Project.ipynb   (Phase 5)
 ├── app_demo.py                   (Phase 6)
 ├── TASK.md, README.md, requirements.txt
@@ -433,4 +547,9 @@ airport_radar_bird_detection/
 | 3 | **Custom CNN S5_movers (final baseline)** | acc 0.854, macro-F1 0.841, robust macro-F1 0.836 | worst-case drone recall 0.817 over ±8 m/s |
 | 3 | Unknown-object detector (feature kNN, S3) | AUROC 0.873, 41% humans detected at 5% false alarms | autoencoder AUROC only 0.574 |
 
-*Phase 4 (tuning, ResNet50) and Phase 5 (test-set evaluation) results will be appended here.*
+| 4 | Tuned custom CNN (T1: Adam, lr 1e-3, dropout 0.2, batch 32) | acc 0.847, macro-F1 0.831, worst shifted macro-F1 0.830 | no gain over the baseline (within noise) |
+| 4 | ResNet50 frozen (Stage A, 6,147 trainable) | acc 0.816, macro-F1 0.805, worst shifted macro-F1 0.791 | transfer works even with a linear head |
+| 4 | **ResNet50 fine-tuned (Stage B, layer3 + layer4)** | **acc 0.884, macro-F1 0.877, worst shifted macro-F1 0.864** | **best classifier**; worst shifted-drone F1 0.839 |
+| 4 | kNN unknown-object detector on ResNet50 features | AUROC 0.688 (fine-tuned) / 0.728 (ImageNet) | S3 features stay best (0.873) |
+
+*Phase 5 (test-set evaluation) results will be appended here.*

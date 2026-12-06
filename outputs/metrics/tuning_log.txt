@@ -1,0 +1,102 @@
+
+=== T1 lr=0.001 dropout=0.2 adam batch=32
+  T1 ep  1  train 0.495/0.808  val 1.335/0.543  F1 0.527 *  15s
+  T1 ep  2  train 0.358/0.863  val 1.530/0.616  F1 0.626 *  10s
+  T1 ep  3  train 0.332/0.874  val 1.268/0.653  F1 0.652 *  10s
+  T1 ep  4  train 0.300/0.883  val 1.092/0.709  F1 0.709 *  10s
+  T1 ep  5  train 0.268/0.899  val 2.041/0.584  F1 0.589  10s
+  T1 ep  6  train 0.258/0.900  val 1.573/0.604  F1 0.597  10s
+  -> T1 round 1: val F1 0.709, worst shifted-drone F1 0.801, score 0.755
+
+=== T2 lr=0.0003 dropout=0.2 adam batch=16
+  T2 ep  1  train 0.543/0.784  val 1.194/0.554  F1 0.545 *  14s
+  T2 ep  2  train 0.380/0.854  val 0.678/0.766  F1 0.755 *  10s
+  T2 ep  3  train 0.360/0.863  val 0.889/0.710  F1 0.708  10s
+  T2 ep  4  train 0.324/0.877  val 0.924/0.699  F1 0.699  10s
+  T2 ep  5  train 0.300/0.886  val 0.930/0.749  F1 0.745  10s
+  T2 ep  6  train 0.268/0.899  val 0.953/0.696  F1 0.688  10s
+  -> T2 round 1: val F1 0.755, worst shifted-drone F1 0.747, score 0.751
+
+=== T3 lr=0.0001 dropout=0.2 adamw batch=32
+  T3 ep  1  train 0.658/0.726  val 0.915/0.634  F1 0.635 *  13s
+  T3 ep  2  train 0.479/0.814  val 0.921/0.648  F1 0.651 *  10s
+  T3 ep  3  train 0.416/0.839  val 0.856/0.702  F1 0.700 *  10s
+  T3 ep  4  train 0.376/0.856  val 1.018/0.669  F1 0.671  10s
+  T3 ep  5  train 0.331/0.876  val 0.991/0.655  F1 0.654  10s
+  T3 ep  6  train 0.317/0.877  val 0.890/0.649  F1 0.647  10s
+  -> T3 round 1: val F1 0.700, worst shifted-drone F1 0.765, score 0.732
+
+=== T4 lr=0.0003 dropout=0.2 adamw batch=16
+  T4 ep  1  train 0.543/0.784  val 1.194/0.556  F1 0.547 *  14s
+  T4 ep  2  train 0.380/0.854  val 0.703/0.759  F1 0.750 *  10s
+  T4 ep  3  train 0.359/0.863  val 0.905/0.713  F1 0.711  10s
+  T4 ep  4  train 0.322/0.877  val 0.904/0.699  F1 0.698  10s
+  T4 ep  5  train 0.300/0.889  val 0.908/0.757  F1 0.752 *  10s
+  T4 ep  6  train 0.282/0.891  val 0.931/0.736  F1 0.692  10s
+  -> T4 round 1: val F1 0.752, worst shifted-drone F1 0.769, score 0.761
+
+=== T5 lr=0.0003 dropout=0.4 adam batch=32
+  T5 ep  1  train 0.610/0.747  val 0.778/0.670  F1 0.667 *  13s
+  T5 ep  2  train 0.430/0.829  val 1.186/0.629  F1 0.638  10s
+  T5 ep  3  train 0.375/0.855  val 0.929/0.702  F1 0.702 *  10s
+  T5 ep  4  train 0.347/0.864  val 1.434/0.640  F1 0.649  10s
+  T5 ep  5  train 0.301/0.889  val 1.182/0.648  F1 0.649  10s
+  T5 ep  6  train 0.289/0.889  val 1.239/0.598  F1 0.592  10s
+  -> T5 round 1: val F1 0.702, worst shifted-drone F1 0.772, score 0.737
+
+=== T6 lr=0.0001 dropout=0.4 adam batch=16
+  T6 ep  1  train 0.699/0.710  val 0.985/0.627  F1 0.628 *  14s
+  T6 ep  2  train 0.508/0.796  val 0.857/0.666  F1 0.665 *  10s
+  T6 ep  3  train 0.451/0.827  val 0.916/0.697  F1 0.696 *  10s
+  T6 ep  4  train 0.406/0.843  val 1.147/0.658  F1 0.664  10s
+  T6 ep  5  train 0.376/0.857  val 0.987/0.658  F1 0.659  10s
+  T6 ep  6  train 0.354/0.862  val 0.858/0.694  F1 0.693  10s
+  -> T6 round 1: val F1 0.696, worst shifted-drone F1 0.777, score 0.737
+
+=== T7 lr=0.001 dropout=0.4 adamw batch=32
+  T7 ep  1  train 0.543/0.778  val 1.234/0.569  F1 0.563 *  13s
+  T7 ep  2  train 0.388/0.852  val 1.674/0.552  F1 0.566 *  10s
+  T7 ep  3  train 0.360/0.860  val 1.096/0.634  F1 0.632 *  10s
+  T7 ep  4  train 0.325/0.875  val 1.241/0.654  F1 0.651 *  10s
+  T7 ep  5  train 0.282/0.895  val 1.552/0.648  F1 0.656 *  10s
+  T7 ep  6  train 0.263/0.894  val 1.599/0.566  F1 0.561  10s
+  -> T7 round 1: val F1 0.656, worst shifted-drone F1 0.790, score 0.723
+
+=== T8 lr=0.001 dropout=0.4 adamw batch=16
+  T8 ep  1  train 0.565/0.771  val 2.290/0.494  F1 0.492 *  14s
+  T8 ep  2  train 0.406/0.838  val 0.762/0.740  F1 0.720 *  10s
+  T8 ep  3  train 0.376/0.850  val 0.807/0.737  F1 0.731 *  10s
+  T8 ep  4  train 0.341/0.866  val 1.424/0.656  F1 0.660  10s
+  T8 ep  5  train 0.311/0.877  val 0.958/0.756  F1 0.754 *  10s
+  T8 ep  6  train 0.299/0.880  val 1.013/0.705  F1 0.670  10s
+  -> T8 round 1: val F1 0.754, worst shifted-drone F1 0.744, score 0.749
+
+Round 2 (resume to epoch 20): ['T4', 'T1', 'T2']
+  T4 ep  7  train 0.274/0.894  val 0.659/0.801  F1 0.788 *  13s
+  T4 ep  8  train 0.264/0.897  val 0.749/0.805  F1 0.790 *  10s
+  T4 ep  9  train 0.242/0.906  val 0.790/0.782  F1 0.773  10s
+  T4 ep 10  train 0.253/0.902  val 0.773/0.791  F1 0.780  10s
+  T4 ep 11  train 0.228/0.910  val 1.562/0.616  F1 0.612  10s
+  T4 ep 12  train 0.214/0.923  val 0.665/0.805  F1 0.793 *  10s
+  T4 ep 13  train 0.203/0.921  val 0.662/0.815  F1 0.805 *  10s
+  T4 ep 14  train 0.209/0.919  val 0.729/0.800  F1 0.788  10s
+  T4 ep 15  train 0.197/0.928  val 0.941/0.723  F1 0.722  10s
+  T4 ep 16  train 0.206/0.924  val 0.742/0.810  F1 0.800  10s
+  T4 ep 17  train 0.181/0.932  val 0.853/0.790  F1 0.782  10s
+  -> T4 round 2: val F1 0.805, worst shifted-drone F1 0.798, score 0.802
+  T1 ep  7  train 0.239/0.907  val 1.634/0.528  F1 0.528  13s
+  T1 ep  8  train 0.223/0.914  val 0.890/0.781  F1 0.773 *  10s
+  T1 ep  9  train 0.205/0.923  val 1.220/0.701  F1 0.700  10s
+  T1 ep 10  train 0.211/0.918  val 0.869/0.765  F1 0.742  10s
+  T1 ep 11  train 0.196/0.924  val 1.066/0.704  F1 0.704  10s
+  T1 ep 12  train 0.178/0.932  val 0.786/0.822  F1 0.811 *  10s
+  T1 ep 13  train 0.174/0.934  val 0.997/0.760  F1 0.755  10s
+  T1 ep 14  train 0.170/0.938  val 0.969/0.779  F1 0.771  10s
+  T1 ep 15  train 0.166/0.937  val 0.864/0.821  F1 0.811  10s
+  T1 ep 16  train 0.165/0.939  val 0.896/0.792  F1 0.784  10s
+  -> T1 round 2: val F1 0.811, worst shifted-drone F1 0.794, score 0.803
+  -> T2 round 2: val F1 0.755, worst shifted-drone F1 0.747, score 0.751
+
+Best trial T1: {'arch': 'deep', 'activation': 'relu', 'dropout': 0.2, 'lr': 0.001, 'optimizer': 'adam', 'weight_decay': 0.0001, 'batch_size': 32, 'doppler_classes': ['bird', 'drone']}
+  val macro-F1 0.811, worst shifted-drone F1 0.794; tuning took 13.0 min, peak VRAM 773 MB
+Main effects (round-1 mean score): {"lr": {"0.0001": 0.7343973959833402, "0.0003": 0.7494979174745873, "0.001": 0.7423201290682799}, "dropout": {"0.2": 0.7497225316191936, "0.4": 0.7363397012796269}, "optimizer": {"adam": 0.7448325818062556, "adamw": 0.7412296510925649}, "batch_size": {"16": 0.7493429599523228, "32": 0.7367192729464977}}

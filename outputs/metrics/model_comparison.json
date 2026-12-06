@@ -1,0 +1,222 @@
+[
+ {
+  "model": "Baseline CNN (S5_movers)",
+  "checkpoint": "baseline_cnn.pth",
+  "val_acc": 0.8542805100182149,
+  "val_macro_f1": 0.8408707815404467,
+  "val_recall_bird": 0.8769230769230769,
+  "val_recall_drone": 0.8402366863905325,
+  "val_recall_clutter": 0.825,
+  "worst_shift_macro_f1": 0.8343521967239376,
+  "worst_shift_drone_f1": 0.8275862068965516,
+  "params_total": 389667,
+  "params_trainable": 389667,
+  "train_min": 8.790614795684814,
+  "peak_train_vram_mb": 772.67333984375,
+  "val_pass_ms_per_image": 1.609490217406893,
+  "confusion_matrix": [
+   [
+    456,
+    13,
+    51
+   ],
+   [
+    37,
+    284,
+    17
+   ],
+   [
+    2,
+    40,
+    198
+   ]
+  ],
+  "shifted": {
+   "-8": {
+    "macro_f1": 0.835457918958185,
+    "drone_f1": 0.8293413173652694,
+    "drone_recall": 0.8195266272189349
+   },
+   "-4": {
+    "macro_f1": 0.8343521967239376,
+    "drone_f1": 0.8275862068965516,
+    "drone_recall": 0.8165680473372781
+   },
+   "4": {
+    "macro_f1": 0.8345838125779168,
+    "drone_f1": 0.8275862068965516,
+    "drone_recall": 0.8165680473372781
+   },
+   "8": {
+    "macro_f1": 0.8345838125779168,
+    "drone_f1": 0.8275862068965516,
+    "drone_recall": 0.8165680473372781
+   }
+  }
+ },
+ {
+  "model": "Tuned custom CNN",
+  "checkpoint": "tuned_cnn.pth",
+  "val_acc": 0.8469945355191257,
+  "val_macro_f1": 0.8312621832358675,
+  "val_recall_bird": 0.9096153846153846,
+  "val_recall_drone": 0.8224852071005917,
+  "val_recall_clutter": 0.7458333333333333,
+  "worst_shift_macro_f1": 0.829868458842762,
+  "worst_shift_drone_f1": 0.8076358296622614,
+  "params_total": 389667,
+  "params_trainable": 389667,
+  "train_min": 3.6853406031926474,
+  "peak_train_vram_mb": 772.67333984375,
+  "val_pass_ms_per_image": 1.6037653487019634,
+  "confusion_matrix": [
+   [
+    473,
+    27,
+    20
+   ],
+   [
+    43,
+    278,
+    17
+   ],
+   [
+    20,
+    41,
+    179
+   ]
+  ],
+  "shifted": {
+   "-8": {
+    "macro_f1": 0.8328324776215451,
+    "drone_f1": 0.8111273792093704,
+    "drone_recall": 0.8195266272189349
+   },
+   "-4": {
+    "macro_f1": 0.833921927596398,
+    "drone_f1": 0.8145985401459854,
+    "drone_recall": 0.8254437869822485
+   },
+   "4": {
+    "macro_f1": 0.829868458842762,
+    "drone_f1": 0.8076358296622614,
+    "drone_recall": 0.8136094674556213
+   },
+   "8": {
+    "macro_f1": 0.831036629046063,
+    "drone_f1": 0.8093841642228738,
+    "drone_recall": 0.8165680473372781
+   }
+  }
+ },
+ {
+  "model": "ResNet50 frozen (Stage A)",
+  "checkpoint": "resnet50_frozen.pth",
+  "val_acc": 0.8160291438979964,
+  "val_macro_f1": 0.8052567965544831,
+  "val_recall_bird": 0.8076923076923077,
+  "val_recall_drone": 0.8284023668639053,
+  "val_recall_clutter": 0.8166666666666667,
+  "worst_shift_macro_f1": 0.791269070081662,
+  "worst_shift_drone_f1": 0.8061068702290075,
+  "params_total": 23514179,
+  "params_trainable": 6147,
+  "train_min": 1.8257757941881816,
+  "peak_train_vram_mb": 605.6357421875,
+  "val_pass_ms_per_image": 3.0052151619193768,
+  "confusion_matrix": [
+   [
+    420,
+    14,
+    86
+   ],
+   [
+    45,
+    280,
+    13
+   ],
+   [
+    5,
+    39,
+    196
+   ]
+  ],
+  "shifted": {
+   "-8": {
+    "macro_f1": 0.7942769032623342,
+    "drone_f1": 0.8115501519756838,
+    "drone_recall": 0.7899408284023669
+   },
+   "-4": {
+    "macro_f1": 0.8038737552303692,
+    "drone_f1": 0.8310911808669657,
+    "drone_recall": 0.8224852071005917
+   },
+   "4": {
+    "macro_f1": 0.7998748464952227,
+    "drone_f1": 0.8240601503759399,
+    "drone_recall": 0.8106508875739645
+   },
+   "8": {
+    "macro_f1": 0.791269070081662,
+    "drone_f1": 0.8061068702290075,
+    "drone_recall": 0.7810650887573964
+   }
+  }
+ },
+ {
+  "model": "ResNet50 fine-tuned (Stage B)",
+  "checkpoint": "resnet50_finetuned.pth",
+  "val_acc": 0.8843351548269581,
+  "val_macro_f1": 0.8766658111322143,
+  "val_recall_bird": 0.8884615384615384,
+  "val_recall_drone": 0.8964497041420119,
+  "val_recall_clutter": 0.8583333333333333,
+  "worst_shift_macro_f1": 0.8636801498076165,
+  "worst_shift_drone_f1": 0.8391812865497076,
+  "params_total": 23514179,
+  "params_trainable": 22069251,
+  "train_min": 6.693419941266378,
+  "peak_train_vram_mb": 766.08349609375,
+  "val_pass_ms_per_image": 3.0427812878551377,
+  "confusion_matrix": [
+   [
+    462,
+    34,
+    24
+   ],
+   [
+    21,
+    303,
+    14
+   ],
+   [
+    9,
+    25,
+    206
+   ]
+  ],
+  "shifted": {
+   "-8": {
+    "macro_f1": 0.8642368892090122,
+    "drone_f1": 0.8408759124087591,
+    "drone_recall": 0.8520710059171598
+   },
+   "-4": {
+    "macro_f1": 0.8673569002789386,
+    "drone_f1": 0.8476052249637155,
+    "drone_recall": 0.863905325443787
+   },
+   "4": {
+    "macro_f1": 0.8781313729820021,
+    "drone_f1": 0.8657142857142858,
+    "drone_recall": 0.8964497041420119
+   },
+   "8": {
+    "macro_f1": 0.8636801498076165,
+    "drone_f1": 0.8391812865497076,
+    "drone_recall": 0.849112426035503
+   }
+  }
+ }
+]

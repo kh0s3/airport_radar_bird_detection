@@ -1,0 +1,31 @@
+
+=== Stage A: feature extraction, 6,147 trainable of 23,514,179
+  A ep  1  train 0.538/0.818  val 0.581/0.727  F1 0.722 *  20s
+  A ep  2  train 0.328/0.892  val 0.524/0.762  F1 0.755 *  13s
+  A ep  3  train 0.277/0.904  val 0.524/0.778  F1 0.770 *  13s
+  A ep  4  train 0.262/0.903  val 0.524/0.782  F1 0.774 *  13s
+  A ep  5  train 0.234/0.918  val 0.466/0.816  F1 0.805 *  13s
+  A ep  6  train 0.238/0.911  val 0.562/0.760  F1 0.754  13s
+  A ep  7  train 0.223/0.918  val 0.500/0.797  F1 0.788  13s
+  A ep  8  train 0.222/0.917  val 0.477/0.804  F1 0.795  13s
+
+=== Stage B: fine-tuning ('layer3', 'layer4'), 22,069,251 trainable
+  B ep  1  train 0.567/0.818  val 0.594/0.738  F1 0.739  27s
+  B ep  2  train 0.257/0.900  val 0.498/0.799  F1 0.795  20s
+  B ep  3  train 0.202/0.921  val 0.474/0.818  F1 0.814 *  20s
+  B ep  4  train 0.164/0.940  val 0.456/0.830  F1 0.825 *  20s
+  B ep  5  train 0.153/0.941  val 0.439/0.848  F1 0.841 *  21s
+  B ep  6  train 0.138/0.949  val 0.409/0.870  F1 0.862 *  20s
+  B ep  7  train 0.120/0.954  val 0.427/0.867  F1 0.859  20s
+  B ep  8  train 0.123/0.953  val 0.395/0.880  F1 0.871 *  20s
+  B ep  9  train 0.112/0.957  val 0.410/0.873  F1 0.865  20s
+  B ep 10  train 0.101/0.961  val 0.430/0.872  F1 0.863  20s
+  B ep 11  train 0.093/0.964  val 0.405/0.884  F1 0.877 *  21s
+  B ep 12  train 0.087/0.969  val 0.421/0.872  F1 0.865  21s
+  B ep 13  train 0.086/0.964  val 0.396/0.882  F1 0.874  20s
+  B ep 14  train 0.075/0.970  val 0.399/0.885  F1 0.876  21s
+  kNN on ResNet50 ImageNet features (frozen): AUROC 0.728, detection 0.151 (22 s)
+  kNN on ResNet50 fine-tuned features: AUROC 0.688, detection 0.192 (21 s)
+  kNN on tuned custom CNN features: AUROC 0.803, detection 0.203 (12 s)
+stage_a: val macro-F1 0.805 (epoch 5), worst shifted-drone F1 0.806, 1.8 min, peak VRAM 606 MB
+stage_b: val macro-F1 0.877 (epoch 11), worst shifted-drone F1 0.838, 4.9 min, peak VRAM 766 MB

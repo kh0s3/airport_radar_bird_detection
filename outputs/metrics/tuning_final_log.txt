@@ -1,0 +1,25 @@
+
+=== final retrain of T1 with the full budget (30 epochs, patience 6)
+  T1-full ep  1  train 0.495/0.808  val 1.335/0.543  F1 0.527 *  14s
+  T1-full ep  2  train 0.358/0.863  val 1.530/0.616  F1 0.626 *  10s
+  T1-full ep  3  train 0.332/0.874  val 1.268/0.653  F1 0.652 *  10s
+  T1-full ep  4  train 0.300/0.883  val 1.092/0.709  F1 0.709 *  10s
+  T1-full ep  5  train 0.268/0.899  val 2.041/0.584  F1 0.589  10s
+  T1-full ep  6  train 0.258/0.900  val 1.573/0.604  F1 0.597  10s
+  T1-full ep  7  train 0.242/0.905  val 1.121/0.738  F1 0.691  10s
+  T1-full ep  8  train 0.230/0.910  val 1.518/0.665  F1 0.669  10s
+  T1-full ep  9  train 0.214/0.918  val 1.646/0.672  F1 0.677  10s
+  T1-full ep 10  train 0.213/0.918  val 0.725/0.812  F1 0.799 *  10s
+  T1-full ep 11  train 0.197/0.923  val 0.833/0.752  F1 0.749  10s
+  T1-full ep 12  train 0.206/0.922  val 1.493/0.669  F1 0.667  10s
+  T1-full ep 13  train 0.187/0.927  val 1.106/0.719  F1 0.718  10s
+  T1-full ep 14  train 0.170/0.936  val 1.133/0.731  F1 0.729  10s
+  T1-full ep 15  train 0.166/0.938  val 0.871/0.827  F1 0.817 *  10s
+  T1-full ep 16  train 0.166/0.934  val 0.785/0.847  F1 0.831 *  10s
+  T1-full ep 17  train 0.154/0.941  val 0.894/0.784  F1 0.776  10s
+  T1-full ep 18  train 0.156/0.942  val 1.426/0.702  F1 0.704  10s
+  T1-full ep 19  train 0.158/0.939  val 0.702/0.828  F1 0.816  10s
+  T1-full ep 20  train 0.136/0.946  val 0.845/0.814  F1 0.806  10s
+  T1-full ep 21  train 0.138/0.949  val 1.004/0.763  F1 0.757  10s
+  T1-full ep 22  train 0.141/0.947  val 0.937/0.774  F1 0.767  10s
+Final T1: val macro-F1 0.831 (epoch 16), worst shifted-drone F1 0.808, 3.7 min -> saved_models/tuned_cnn.pth

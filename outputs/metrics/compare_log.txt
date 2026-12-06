@@ -1,0 +1,4 @@
+Baseline CNN (S5_movers)         val F1 0.841  worst shifted F1 0.834  worst shifted-drone F1 0.828  1.57 ms/img
+Tuned custom CNN                 val F1 0.831  worst shifted F1 0.830  worst shifted-drone F1 0.808  1.47 ms/img
+ResNet50 frozen (Stage A)        val F1 0.805  worst shifted F1 0.791  worst shifted-drone F1 0.806  2.66 ms/img
+ResNet50 fine-tuned (Stage B)    val F1 0.877  worst shifted F1 0.864  worst shifted-drone F1 0.839  2.73 ms/img

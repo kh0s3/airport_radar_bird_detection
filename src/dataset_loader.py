@@ -336,6 +336,13 @@ class RadarSpectrogramDataset:
     def __len__(self) -> int:
         return len(self.idx)
 
+    def __getstate__(self):
+        """Lean pickling for DataLoader worker processes (Windows spawns them): workers only
+        need the enhanced images and the class labels, not the raw power array."""
+        state = self.__dict__.copy()
+        state["data"] = {"cls": self.data["cls"]}
+        return state
+
     def enhanced(self, i: int) -> np.ndarray:
         return self.enh[i]
 
