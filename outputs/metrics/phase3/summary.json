@@ -1,0 +1,192 @@
+[
+ {
+  "name": "S1",
+  "desc": "2 conv blocks + FC, default init, no BN",
+  "activation": null,
+  "params": 306147,
+  "best_epoch": 9,
+  "val_acc": 0.8797814207650273,
+  "val_macro_f1": 0.86042622402686,
+  "val_loss": 1.4724455104412626,
+  "val_recall": {
+   "bird": 0.9346153846153846,
+   "drone": 0.8757396449704142,
+   "clutter": 0.7666666666666667
+  },
+  "train_time_s": 148.97243642807007,
+  "sec_per_epoch": 9.929847272237142,
+  "peak_vram_mb": 717.2607421875
+ },
+ {
+  "name": "S2",
+  "desc": "S1 + He init + BatchNorm",
+  "activation": null,
+  "params": 306195,
+  "best_epoch": 11,
+  "val_acc": 0.8724954462659381,
+  "val_macro_f1": 0.8548729748773803,
+  "val_loss": 5.027348939118052,
+  "val_recall": {
+   "bird": 0.9115384615384615,
+   "drone": 0.893491124260355,
+   "clutter": 0.7583333333333333
+  },
+  "train_time_s": 181.44939947128296,
+  "sec_per_epoch": 10.67155232149012,
+  "peak_vram_mb": 315.6943359375
+ },
+ {
+  "name": "S3",
+  "desc": "4 conv blocks + GAP, ReLU",
+  "activation": "relu",
+  "params": 389667,
+  "best_epoch": 17,
+  "val_acc": 0.8925318761384335,
+  "val_macro_f1": 0.8767260554861659,
+  "val_loss": 0.9054166091790928,
+  "val_recall": {
+   "bird": 0.9173076923076923,
+   "drone": 0.9053254437869822,
+   "clutter": 0.8208333333333333
+  },
+  "train_time_s": 310.1700749397278,
+  "sec_per_epoch": 15.505883324146271,
+  "peak_vram_mb": 771.82177734375,
+  "robust_macro_f1": 0.8347308893289098,
+  "worst_drone_recall_shifted": 0.7041420118343196
+ },
+ {
+  "name": "S4_leakyrelu",
+  "desc": "S3 with LeakyReLU",
+  "activation": "leakyrelu",
+  "params": 389667,
+  "best_epoch": 8,
+  "val_acc": 0.8779599271402551,
+  "val_macro_f1": 0.8599394700099898,
+  "val_loss": 0.7690555779008917,
+  "val_recall": {
+   "bird": 0.926923076923077,
+   "drone": 0.8757396449704142,
+   "clutter": 0.775
+  },
+  "train_time_s": 215.04983687400818,
+  "sec_per_epoch": 15.357898933546883,
+  "peak_vram_mb": 662.03662109375
+ },
+ {
+  "name": "S4_elu",
+  "desc": "S3 with ELU",
+  "activation": "elu",
+  "params": 389667,
+  "best_epoch": 13,
+  "val_acc": 0.8834244080145719,
+  "val_macro_f1": 0.8679766181934913,
+  "val_loss": 0.8266510639767177,
+  "val_recall": {
+   "bird": 0.9192307692307692,
+   "drone": 0.8668639053254438,
+   "clutter": 0.8291666666666667
+  },
+  "train_time_s": 296.39313554763794,
+  "sec_per_epoch": 15.59758676980671,
+  "peak_vram_mb": 661.97412109375
+ },
+ {
+  "name": "S4_gelu",
+  "desc": "S3 with GELU",
+  "activation": "gelu",
+  "params": 389667,
+  "best_epoch": 8,
+  "val_acc": 0.8797814207650273,
+  "val_macro_f1": 0.8632467755275895,
+  "val_loss": 0.8295063199458443,
+  "val_recall": {
+   "bird": 0.9153846153846154,
+   "drone": 0.8816568047337278,
+   "clutter": 0.8
+  },
+  "train_time_s": 217.5647840499878,
+  "sec_per_epoch": 15.538019129208156,
+  "peak_vram_mb": 846.28662109375
+ },
+ {
+  "name": "S5a",
+  "desc": "best activation + Dropout 0.3 + L2 weight decay",
+  "activation": "relu",
+  "params": 389667,
+  "best_epoch": 17,
+  "val_acc": 0.8870673952641166,
+  "val_macro_f1": 0.8695679934617987,
+  "val_loss": 0.8566417693175742,
+  "val_recall": {
+   "bird": 0.9538461538461539,
+   "drone": 0.8579881656804734,
+   "clutter": 0.7833333333333333
+  },
+  "train_time_s": 312.2655682563782,
+  "sec_per_epoch": 15.610626459121704,
+  "peak_vram_mb": 661.97412109375,
+  "robust_macro_f1": 0.8303739402605119,
+  "worst_drone_recall_shifted": 0.6775147928994083
+ },
+ {
+  "name": "S5",
+  "desc": "S5a + full augmentation incl. Doppler shift (FINAL baseline)",
+  "activation": "relu",
+  "params": 389667,
+  "best_epoch": 16,
+  "val_acc": 0.8269581056466302,
+  "val_macro_f1": 0.8129888648675315,
+  "val_loss": 0.7536910465614826,
+  "val_recall": {
+   "bird": 0.8673076923076923,
+   "drone": 0.7810650887573964,
+   "clutter": 0.8041666666666667
+  },
+  "train_time_s": 387.0153098106384,
+  "sec_per_epoch": 17.589292883872986,
+  "peak_vram_mb": 662.03662109375,
+  "robust_macro_f1": 0.8202511909103856,
+  "worst_drone_recall_shifted": 0.7781065088757396
+ },
+ {
+  "name": "S5_movers",
+  "desc": "S5 with Doppler shift only for moving targets (bird, drone), not static clutter",
+  "activation": "relu",
+  "params": 389667,
+  "best_epoch": 27,
+  "val_acc": 0.8542805100182149,
+  "val_macro_f1": 0.8408707815404467,
+  "val_loss": 0.6168542750390121,
+  "val_recall": {
+   "bird": 0.8769230769230769,
+   "drone": 0.8402366863905325,
+   "clutter": 0.825
+  },
+  "train_time_s": 527.4368877410889,
+  "sec_per_epoch": 17.57861619790395,
+  "peak_vram_mb": 772.67333984375,
+  "robust_macro_f1": 0.8362612264764947,
+  "worst_drone_recall_shifted": 0.8165680473372781
+ },
+ {
+  "name": "S5_noshift",
+  "desc": "ablation: S5 without the Doppler-shift augmentation",
+  "activation": "relu",
+  "params": 389667,
+  "best_epoch": 25,
+  "val_acc": 0.8706739526411658,
+  "val_macro_f1": 0.855530878555451,
+  "val_loss": 0.6474090246025657,
+  "val_recall": {
+   "bird": 0.9019230769230769,
+   "drone": 0.8579881656804734,
+   "clutter": 0.8208333333333333
+  },
+  "train_time_s": 519.7569613456726,
+  "sec_per_epoch": 17.323246137301126,
+  "peak_vram_mb": 663.49267578125,
+  "robust_macro_f1": 0.8348697552519986,
+  "worst_drone_recall_shifted": 0.7781065088757396
+ }
+]

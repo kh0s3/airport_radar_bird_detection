@@ -261,7 +261,136 @@ python scripts/verify_env.py
 
 ---
 
-## 7. Project Structure
+## 7. Phase 3: Step-by-Step Custom CNN and Unknown-Object Detection
+
+All models train on the RTX 3050 (4 GB) with **mixed precision** (`torch.autocast` fp16 + `GradScaler`), batch size **32** at **224 × 224 × 3**, peak VRAM **≤ 846 MB**. Every decision uses the **validation** split; the test split stays untouched until Phase 5. Code: [src/models.py](src/models.py), [src/train.py](src/train.py), [src/train_autoencoder.py](src/train_autoencoder.py).
+
+### 7.1 Training set-up (course concepts)
+
+| Choice | Value | Course justification |
+|---|---|---|
+| Loss | class-weighted cross-entropy $J(\theta) = -\frac{1}{n}\sum_i w_{y_i} \log \hat{y}_{i,y_i}$, $\ w_c = \frac{N}{K N_c}$ (bird 0.71, drone 1.11, clutter 1.46) | Lecture 04 cross-entropy; weights correct the class imbalance |
+| Output | Softmax $\hat{y}_c = e^{z_c} / \sum_j e^{z_j}$ (inside the loss) | Lecture 04 |
+| Optimiser | **Adam**, lr $10^{-3}$, mini-batch 32 | Lecture 04 (Adam, mini-batch GD) |
+| LR schedule | ×0.5 when validation macro-F1 stalls 2 epochs | Lecture 02 learning-rate types |
+| Stopping | early stopping: 6 epochs without validation macro-F1 gain, max 20 (30 with augmentation); best epoch kept | Lecture 04 stopping criteria |
+| Input normalisation | z-score $x' = (x - \mu)/\sigma$, $\mu = 0.149$, $\sigma = 0.174$ from training images | Lecture 04 |
+| Model selection metric | **macro-F1** (mean of per-class F1), robust to imbalance | |
+| Speed | 10–18 s per epoch; data pipeline 1.2 ms per augmented sample | `channels_last` memory format was 9× slower on this GPU, so it is disabled |
+
+### 7.2 Architectures
+
+**S1 / S2: baseline, 2 conv blocks** (output size $o = \lfloor (i - k + 2p)/s \rfloor + 1$, Lecture 06)
+
+| Layer | Output | Parameters $(k_h k_w d_{in} + 1)\, d_{out}$ |
+|---|---|---|
+| Input | 224 × 224 × 3 | |
+| Conv 3×3, p = 1 → ReLU → MaxPool 2×2 | 112 × 112 × 16 | $(3\cdot3\cdot3+1)\cdot16 = 448$ |
+| Conv 3×3, p = 1 → ReLU → MaxPool 2×2 | 56 × 56 × 32 | $(3\cdot3\cdot16+1)\cdot32 = 4{,}640$ |
+| Flatten → FC | 3 | $100{,}352 \cdot 3 + 3 = $ **301,059** |
+| **Total** | | **306,147**, of which **98% in the single FC layer** |
+
+**S3–S5: deep CNN, 4 conv blocks + global average pooling**
+
+| Block | Layers | Output |
+|---|---|---|
+| 1 | Conv 3×3 (32) → BatchNorm → activation → MaxPool | 112 × 112 × 32 |
+| 2 | Conv 3×3 (64) → BatchNorm → activation → MaxPool | 56 × 56 × 64 |
+| 3 | Conv 3×3 (128) → BatchNorm → activation → MaxPool | 28 × 28 × 128 |
+| 4 | Conv 3×3 (256) → BatchNorm → activation → MaxPool | 14 × 14 × 256 |
+| Head | AdaptiveAvgPool2d(1) → Flatten → Dropout → FC 256 → 3 | 3 |
+| **Total** | 4 blocks with more filters but **389,667** parameters; the classifier is only 771 | |
+
+- **He (Kaiming) initialisation** $w \sim \mathcal{N}(0, \sqrt{2/n_{in}})$ keeps activations from vanishing or exploding (Lecture 04).
+- **BatchNorm2d** normalises each channel over the mini-batch, $\hat{x} = \frac{x - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}$, then $y = \gamma \hat{x} + \beta$. It makes the conv bias redundant, so it is removed. *(BatchNorm is beyond the lecture notes; it applies the Lecture 04 z-score idea inside the network.)*
+- **Global average pooling** replaces Flatten: each of the 256 feature maps becomes one number, removing the 301k-parameter FC layer.
+- **Dropout** $p = 0.3$ before the classifier, and **L2 weight decay** $\alpha = 10^{-4}$ (Lecture 04).
+
+### 7.3 Step-by-step results (validation split, 1,098 spectrograms)
+
+| Step | Change (one idea per step) | Params | Epochs (best) | Val acc | **Val macro-F1** | Recall bird / drone / clutter | GPU time | Peak VRAM |
+|---|---|---|---|---|---|---|---|---|
+| S1 | 2 conv blocks + FC, ReLU, default init | 306,147 | 15 (9) | 0.880 | 0.860 | 0.935 / 0.876 / 0.767 | 2.5 min | 717 MB |
+| S2 | + He init + BatchNorm | 306,195 | 17 (11) | 0.872 | 0.855 | 0.912 / 0.893 / 0.758 | 3.0 min | 316 MB |
+| S3 | 4 conv blocks + GAP, ReLU | 389,667 | 20 (17) | **0.893** | **0.877** | 0.917 / 0.905 / 0.821 | 5.2 min | 772 MB |
+| S4 | S3 with **LeakyReLU** | 389,667 | 14 (8) | 0.878 | 0.860 | 0.927 / 0.876 / 0.775 | 3.6 min | 662 MB |
+| S4 | S3 with **ELU** | 389,667 | 19 (13) | 0.883 | 0.868 | 0.919 / 0.867 / 0.829 | 4.9 min | 662 MB |
+| S4 | S3 with **GELU** | 389,667 | 14 (8) | 0.880 | 0.863 | 0.915 / 0.882 / 0.800 | 3.6 min | 846 MB |
+| S5a | ReLU + Dropout 0.3 + L2 $10^{-4}$ | 389,667 | 20 (17) | 0.887 | 0.870 | 0.954 / 0.858 / 0.783 | 5.2 min | 662 MB |
+| S5 | S5a + full augmentation, Doppler shift on **all** classes | 389,667 | 22 (16) | 0.827 | 0.813 | 0.867 / 0.781 / 0.804 | 6.5 min | 662 MB |
+| **S5_movers** | S5a + full augmentation, Doppler shift on **bird + drone only** | 389,667 | 30 (27) | 0.854 | 0.841 | 0.877 / 0.840 / 0.825 | 8.8 min | 773 MB |
+| S5_noshift | ablation: S5 without Doppler shift | 389,667 | 30 (25) | 0.871 | 0.856 | 0.902 / 0.858 / 0.821 | 8.7 min | 663 MB |
+
+Total CNN training: **51.9 GPU-minutes** for 10 runs. Learning curves: [fig12](outputs/figures/fig12_phase3_learning_curves.png).
+
+**What each step showed**
+- **S1 overfits immediately:** training accuracy reaches 99.7% at epoch 6 (100% from epoch 8) while validation loss rises from 0.61 to 1.66. With $W \approx 306$k parameters and only $N = 5{,}164$ training images, Lecture 04's rule $N = O(W/\varepsilon)$ (≈ 3 million examples for 10% error) is far from met.
+- **S2 (He + BatchNorm) gives no gain on a 2-layer net** and is *over-confident* from the start: validation loss stays at 3.5–6.3 (S1: 0.6–1.7) while accuracy holds at 0.81–0.87, i.e. its wrong answers are given with near-certain probabilities. BN and He initialisation help *deep* networks against vanishing gradients, so their value appears in S3.
+- **S3 (depth + GAP) is the best plain model** (+1.7 macro-F1 points over S1) with only 27% more parameters; the parameters moved from one huge FC layer into convolution filters (weight sharing, Lecture 06).
+- **Activation study (S4): ReLU wins** (0.877) over ELU (0.868), GELU (0.863) and LeakyReLU (0.860), matching Lecture 06's choice. The spread (1.7 points) is within run-to-run noise, so the honest conclusion is that ReLU is at least as good and is the cheapest to compute.
+- **Dropout + L2 (S5a)** changes little on validation (0.870 vs 0.877) but raises bird recall to 0.954.
+- **Validation curves are jumpy** for every model because each split contains whole recordings: one difficult recording moves several percentage points at once.
+
+### 7.4 Task 3.0: the hovering-drone shortcut (Doppler-shift diagnostic)
+
+The dataset's drones mostly hover, so their body line sits at 0 m/s. To test whether a model recognises the **rotor micro-Doppler** or only "energy at 0 m/s", the validation drones are shifted by a fixed radial speed (exact circular Doppler roll, 0.258 m/s per bin) and drone recall is measured ([fig13](outputs/figures/fig13_doppler_shift_diagnostic.png)):
+
+| Drone recall when drones move at | −8 | −4 | −2 | **0** | +2 | +4 | +8 m/s | worst | **robust macro-F1** |
+|---|---|---|---|---|---|---|---|---|---|
+| S3 (no augmentation) | 0.737 | 0.740 | 0.754 | **0.905** | 0.781 | 0.704 | 0.746 | 0.704 | 0.835 |
+| S5a (dropout + L2) | 0.731 | 0.719 | 0.743 | 0.858 | 0.754 | 0.678 | 0.728 | 0.678 | 0.830 |
+| S5 (shift all classes) | 0.778 | 0.781 | 0.781 | 0.781 | 0.778 | 0.781 | 0.781 | 0.778 | 0.820 |
+| S5_noshift | 0.793 | 0.805 | 0.790 | 0.858 | 0.799 | 0.778 | 0.790 | 0.778 | 0.835 |
+| **S5_movers (final)** | **0.820** | **0.817** | **0.834** | 0.840 | **0.817** | **0.817** | **0.817** | **0.817** | **0.836** |
+
+*Robust macro-F1 = validation macro-F1 averaged over all nine shifts (−8 … +8 m/s) with every class shifted.*
+
+**Findings**
+1. **The shortcut is real.** S3's drone recall is 0.905 for hovering drones but drops to 0.704 once they move: about 20 points of its best score came from body speed, not from the rotors.
+2. **Doppler-shift augmentation removes it.** S5's recall is flat (0.78 ± 0.002) at every speed.
+3. **Shifting the static clutter class is physically wrong.** A corner reflector is stationary by definition; shifted, it looks like a bird's single narrow body line, so S5 lost bird and drone recall. Shifting **only targets that can move** (S5_movers) keeps the invariance (worst-case drone recall **0.817**, a drop of only 2 points from hovering) without that confusion.
+4. **Final baseline = S5_movers** ([saved_models/baseline_cnn.pth](saved_models/)), chosen by robust macro-F1 (0.836) and worst-case drone recall. Its unshifted validation macro-F1 (0.841) is lower than S3's 0.877, but part of S3's advantage is the shortcut, which would fail on a drone that flies.
+
+### 7.5 Task 3.3: unknown-object ("Else") detection
+
+**Protocol.** Detectors learn only from known classes (training split). Each threshold $\tau$ = **95th percentile** of the score on validation known-class samples (1,098), so 5% of known targets are flagged by design. The **720 human recordings** (380 walking, 340 running) were never used to train or tune anything, including $k$, which was fixed a priori.
+
+**Convolutional autoencoder** ([saved_models/anomaly_ae.pth](saved_models/)): input 1 × 128 × 48 (native resolution: upsampling adds no information), encoder 3 strided convs 16-32-64 + 1×1 bottleneck to 8 × 16 × 6 = 768 values (8× compression), mirrored transposed-conv decoder, Sigmoid output, **MSE loss**, Adam $10^{-3}$, 60 epochs, Doppler-roll augmentation, **65,817 parameters, 29 s on the GPU, 242 MB VRAM**. Anomaly score $e(x) = \frac{1}{HW}\sum_{ij}(x_{ij} - \hat{x}_{ij})^2$, $\tau = 0.00103$.
+
+| Anomaly score (higher = more unfamiliar) | **AUROC** | Humans detected at $\tau$ (walk / run) | False alarms bird / drone / clutter |
+|---|---|---|---|
+| Autoencoder reconstruction MSE | 0.574 | **0.1%** (0.3% / 0.0%) | 5.8% / 0.0% / 10.4% |
+| Final CNN softmax, $1 - \max_c p_c$ | 0.711 | 14.3% (10.3% / 18.8%) | 7.3% / 4.4% / 0.8% |
+| Feature Mahalanobis distance (S3 features) | 0.765 | 17.9% (14.2% / 22.1%) | 7.7% / 0.3% / 5.8% |
+| **Feature kNN distance (S3 features, k = 10)** | **0.873** | **40.8%** (32.6% / 50.0%) | 10.4% / 0.0% / 0.4% |
+
+ROC curves and score histograms: [fig15](outputs/figures/fig15_anomaly_scores.png); reconstructions: [fig14](outputs/figures/fig14_ae_reconstructions.png).
+
+**Why the autoencoder fails, and what works instead**
+- **Reconstruction error measures image complexity, not novelty.** Humans are recorded at high SNR (median 59 dB) and give smooth, clean spectrograms that are *easy* to rebuild, while many known samples are low-SNR birds whose grainy noise is hard to rebuild. The AE therefore rebuilds unknown people as well as known targets (fig14). Smaller latent sizes (2 channels) and dense bottlenecks (16–32 values) were also tested: all scored AUROC 0.36–0.47 (unknowns reconstructed *better*), and scoring only the 2–5% worst pixels did not help (≤ 0.57).
+- **The CNN classifier is over-confident on unknowns:** it labels 61% of humans as *bird*, 32% as *clutter*, 7% as *drone*, often with high probability, so softmax confidence alone catches only 14%.
+- **Distances in the learned feature space work best.** The 256-d global-average-pooled features of the CNN encode *what* the target is. A person's limb-swing pattern lands far from every known training example: **kNN cosine distance** $s(x) = 1 - \cos\big(f(x), f_{(10)}\big)$ to the 10th nearest training feature reaches **AUROC 0.873** and flags **41% of humans (50% of runners)** at a 5% false-alarm rate. This is the **operational unknown-object detector** ([saved_models/anomaly_knn.pt](saved_models/): S3 backbone + 5,164 normalised training features + $\tau = 0.01575$).
+- **The S3 features are used, not the final classifier's:** S5_movers was trained to be *invariant* to speed shifts and clutter overlays, so its features discard some of the detail that separates a person (feature kNN AUROC 0.766 with S5_movers vs 0.873 with S3).
+- **Limitation:** at a 5% false-alarm budget more than half of the unknowns still pass, and birds cause most false alarms (10.4%). Phase 4's ImageNet-pretrained ResNet50 features are a candidate to improve this.
+
+### 7.6 Saved artefacts
+
+| File | Content |
+|---|---|
+| `saved_models/baseline_cnn.pth` | final Phase 3 classifier = S5_movers (weights, config, z-score stats, classes) |
+| `saved_models/anomaly_ae.pth` | convolutional autoencoder + MSE threshold |
+| `saved_models/anomaly_knn.pt` | kNN unknown-object detector: backbone `phase3/S3.pth`, feature bank, k, threshold |
+| `saved_models/phase3/*.pth` | every step's best checkpoint |
+| `outputs/metrics/phase3/` | per-run histories (`S*.json`), `summary.json`, `doppler_diagnostic.json`, `final_choice.json`, `anomaly.json`, training logs |
+
+```bash
+.venv\Scripts\python -m src.train --exp all        # all CNN steps + diagnostic (~52 GPU-min)
+.venv\Scripts\python -m src.train_autoencoder      # autoencoder + anomaly scores (~2 min)
+```
+
+---
+
+## 8. Project Structure
 
 ```
 airport_radar_bird_detection/
@@ -275,7 +404,9 @@ airport_radar_bird_detection/
 │   ├── dataset_loader.py     # STFT, cleaning, split, PyTorch Dataset + augmentation
 │   ├── cv_preprocessing.py   # resize, 3x3 affine, log/gamma/alpha, dual-bird merge, histograms
 │   ├── plot_style.py         # shared colours and spectrogram colormap
-│   ├── models.py, train.py   (Phase 3)
+│   ├── models.py             # BaselineCNN (S1/S2), DeepCNN (S3-S5), ConvAutoencoder, He init
+│   ├── train.py              # step-by-step CNN runs, AMP, early stopping, Doppler diagnostic
+│   ├── train_autoencoder.py  # autoencoder + softmax / Mahalanobis / kNN unknown-object scores
 │   ├── tune.py, transfer.py  (Phase 4)
 │   └── evaluate.py           (Phase 5)
 ├── scripts/
@@ -283,10 +414,10 @@ airport_radar_bird_detection/
 │   ├── download_data.py            # partial range-request download from Zenodo
 │   └── explore_and_preprocess.py   # build dataset, dataset card, all Phase 2 figures
 ├── outputs/
-│   ├── figures/        # fig01-fig11 (exploration + preprocessing)
+│   ├── figures/        # fig01-fig11 (exploration + preprocessing), fig12-fig15 (Phase 3)
 │   ├── histograms/     # before/after pixel histograms
-│   └── metrics/        # dataset_card.json, histogram_stats.json
-├── saved_models/       # .pth checkpoints (git-ignored)
+│   └── metrics/        # dataset_card.json, histogram_stats.json, phase3/ (run histories, diagnostic, anomaly)
+├── saved_models/       # baseline_cnn.pth, anomaly_ae.pth, anomaly_knn.pt, phase3/*.pth (git-ignored)
 ├── MIAI504_Radar_Project.ipynb   (Phase 5)
 ├── app_demo.py                   (Phase 6)
 ├── TASK.md, README.md, requirements.txt
@@ -294,6 +425,12 @@ airport_radar_bird_detection/
 
 ---
 
-## 8. Results Log
+## 9. Results Log
 
-*Filled in from Phase 3 onward (baseline metrics, tuning table, transfer-learning comparison, confusion matrices, key figures in `outputs/`).*
+| Phase | Model | Validation result | Notes |
+|---|---|---|---|
+| 3 | Custom CNN S3 (best plain) | acc 0.893, macro-F1 0.877 | relies partly on the hovering-drone shortcut (drone recall 0.905 → 0.704 when shifted) |
+| 3 | **Custom CNN S5_movers (final baseline)** | acc 0.854, macro-F1 0.841, robust macro-F1 0.836 | worst-case drone recall 0.817 over ±8 m/s |
+| 3 | Unknown-object detector (feature kNN, S3) | AUROC 0.873, 41% humans detected at 5% false alarms | autoencoder AUROC only 0.574 |
+
+*Phase 4 (tuning, ResNet50) and Phase 5 (test-set evaluation) results will be appended here.*

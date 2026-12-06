@@ -271,21 +271,45 @@ IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
+_ENH_CACHE: dict[int, np.ndarray] = {}
+
+
+def enhance_all(data: dict) -> np.ndarray:
+    """Enhance every spectrogram once (shared by all datasets built from the same dict)."""
+    key = id(data["power"])
+    if key not in _ENH_CACHE:
+        _ENH_CACHE[key] = np.stack([cv.enhance_spectrogram(p) for p in data["power"]]).astype(np.float32)
+    return _ENH_CACHE[key]
+
+
+def zscore_stats(data: dict) -> tuple:
+    """Mean / std of the enhanced TRAINING images (Lecture 04 z-score), same for 3 channels."""
+    enh = enhance_all(data)[data["split"] == "train"]
+    m, s = float(enh.mean()), float(enh.std())
+    return (m, m, m), (s, s, s)
+
+
 class RadarSpectrogramDataset:
     """Spectrogram dataset returning (3 x 224 x 224 tensor, class index).
 
     train=True turns on the augmentations (each with its own probability):
+      * Doppler shift (circular roll of the frequency axis, up to +/- doppler_max_frac of
+        the band) for all classes or only `doppler_classes`: stops the CNN from using
+        "energy at 0 m/s" as a drone shortcut, since the dataset's drones mostly hover
       * random physically-constrained affine (single 3x3 matrix)
       * dual-bird merge for bird samples (synthetic close pairs / flocks)
       * wing-beat frequency scaling (seagull <-> pigeon domain adaptation)
       * perimeter clutter injection (simulated ground clutter / trash, alpha blended)
+    eval_shift_rows / eval_shift_classes apply a FIXED Doppler shift at evaluation time
+    (diagnostic: are shifted drones still recognised?).
     normalize='imagenet' uses ImageNet statistics (for ResNet50); a (mean, std) tuple uses
     z-score statistics computed on the training set.
     """
 
     def __init__(self, data: dict, split: str, train: bool = False, normalize="imagenet",
-                 p_affine=0.5, p_merge=0.25, p_wingbeat=0.3, p_clutter=0.3, seed: int = SEED,
-                 classes=CLASSES):
+                 p_doppler=0.5, doppler_max_frac=0.3, p_affine=0.5, p_merge=0.25, p_wingbeat=0.3,
+                 p_clutter=0.3, seed: int = SEED, classes=CLASSES, eval_shift_rows: int = 0,
+                 eval_shift_classes=None, doppler_classes=None):
         import torch  # noqa: F401  (imported lazily so the module works without torch)
         self.classes = list(classes)
         idx = np.flatnonzero(data["split"] == split)
@@ -293,11 +317,15 @@ class RadarSpectrogramDataset:
             idx = idx[np.isin(data["cls"][idx], self.classes)]
         self.idx = idx
         self.data = data
+        self.enh = enhance_all(data)
         self.train = train
-        self.p = dict(affine=p_affine, merge=p_merge, wingbeat=p_wingbeat, clutter=p_clutter)
+        self.p = dict(doppler=p_doppler, affine=p_affine, merge=p_merge, wingbeat=p_wingbeat, clutter=p_clutter)
+        self.doppler_max_rows = int(doppler_max_frac * data["power"].shape[1])
+        self.doppler_classes = set(doppler_classes) if doppler_classes else None   # None = all
+        self.eval_shift_rows = int(eval_shift_rows)
+        self.eval_shift_classes = set(eval_shift_classes) if eval_shift_classes else None
         self.rng = np.random.default_rng(seed)
         self.normalize = normalize
-        self._enh_cache: dict[int, np.ndarray] = {}
         self.bird_pool = idx[data["cls"][idx] == "bird"] if train else np.array([], int)
         if train:
             crng = np.random.default_rng(seed + 1)
@@ -309,9 +337,7 @@ class RadarSpectrogramDataset:
         return len(self.idx)
 
     def enhanced(self, i: int) -> np.ndarray:
-        if i not in self._enh_cache:
-            self._enh_cache[i] = cv.enhance_spectrogram(self.data["power"][i])
-        return self._enh_cache[i]
+        return self.enh[i]
 
     def label_index(self, i: int) -> int:
         c = self.data["cls"][i]
@@ -326,6 +352,9 @@ class RadarSpectrogramDataset:
             if r.random() < p["wingbeat"]:
                 img = cv.wingbeat_scale(img, freq_factor=r.uniform(0.75, 1.35),
                                         time_factor=r.uniform(0.9, 1.1))
+        if (r.random() < p["doppler"] and self.doppler_max_rows > 0
+                and (self.doppler_classes is None or self.data["cls"][i] in self.doppler_classes)):
+            img = cv.doppler_roll(img, int(r.integers(-self.doppler_max_rows, self.doppler_max_rows + 1)))
         if r.random() < p["affine"]:
             img = cv.apply_affine(img, cv.random_physical_affine(img, r))
         if r.random() < p["clutter"]:
@@ -337,6 +366,9 @@ class RadarSpectrogramDataset:
         """224 x 224 x 3 float image in [0, 1] for item k (before normalization)."""
         i = int(self.idx[k])
         img = self.enhanced(i)
+        if self.eval_shift_rows and (self.eval_shift_classes is None
+                                     or self.data["cls"][i] in self.eval_shift_classes):
+            img = cv.doppler_roll(img, self.eval_shift_rows)
         if self.train if augment is None else augment:
             img = self.augment(img, i)
         return cv.to_three_channels(cv.resize_image(img, IMG_SIZE))

@@ -212,6 +212,17 @@ def merge_two_birds(img1: np.ndarray, img2: np.ndarray, rng: np.random.Generator
 # ----------------------------------------------------------------------------------------
 # 5. Domain adaptation: wing-beat scaling and clutter injection
 # ----------------------------------------------------------------------------------------
+def doppler_roll(img: np.ndarray, rows: int) -> np.ndarray:
+    """Exact Doppler shift of a spectrogram: circular shift along the frequency axis.
+
+    The STFT's Doppler axis is periodic in PRF (a velocity beyond +/-PRF/2 aliases to the
+    other side), so a circular roll by `rows` bins is the discrete equivalent of changing
+    the target's radial speed by rows * (PRF / N_fft) * lambda / 2 (0.26 m/s per row here),
+    with no border artefacts. Positive rows = faster approach (moves energy up).
+    """
+    return np.roll(img, -int(rows), axis=0)
+
+
 def wingbeat_scale(img: np.ndarray, freq_factor: float, time_factor: float = 1.0) -> np.ndarray:
     """Simulate a different wing-beat around the body Doppler line, with ONE affine matrix.
 

@@ -1,0 +1,76 @@
+Device: cuda (NVIDIA GeForce RTX 3050 Laptop GPU)
+z-score normalisation from training images: mean 0.1490, std 0.1739
+
+=== S5_movers: S5 with Doppler shift only for moving targets (bird, drone), not static clutter  (389,667 params, activation=relu)
+  ep  1  train 0.533/0.784  val 1.955/0.511  F1 0.523  19s
+  ep  2  train 0.376/0.856  val 1.150/0.589  F1 0.583  18s
+  ep  3  train 0.326/0.868  val 1.128/0.660  F1 0.580  18s
+  ep  4  train 0.304/0.887  val 1.204/0.674  F1 0.675  18s
+  ep  5  train 0.286/0.887  val 1.738/0.593  F1 0.593  17s
+  ep  6  train 0.255/0.896  val 1.026/0.691  F1 0.658  17s
+  ep  7  train 0.257/0.895  val 1.591/0.648  F1 0.656  18s
+  ep  8  train 0.216/0.915  val 1.284/0.648  F1 0.656  18s
+  ep  9  train 0.203/0.918  val 1.096/0.737  F1 0.733  18s
+  ep 10  train 0.199/0.920  val 1.062/0.746  F1 0.741  18s
+  ep 11  train 0.200/0.926  val 0.899/0.788  F1 0.782  17s
+  ep 12  train 0.219/0.913  val 0.912/0.760  F1 0.753  18s
+  ep 13  train 0.199/0.921  val 1.084/0.722  F1 0.720  18s
+  ep 14  train 0.194/0.925  val 1.056/0.757  F1 0.751  17s
+  ep 15  train 0.172/0.938  val 0.730/0.816  F1 0.805  17s
+  ep 16  train 0.170/0.930  val 0.985/0.791  F1 0.794  18s
+  ep 17  train 0.150/0.943  val 0.734/0.844  F1 0.832  18s
+  ep 18  train 0.158/0.939  val 0.768/0.849  F1 0.835  17s
+  ep 19  train 0.155/0.938  val 1.026/0.768  F1 0.762  18s
+  ep 20  train 0.152/0.940  val 0.716/0.844  F1 0.829  17s
+  ep 21  train 0.149/0.942  val 0.632/0.837  F1 0.824  17s
+  ep 22  train 0.143/0.946  val 0.628/0.843  F1 0.830  17s
+  ep 23  train 0.130/0.952  val 0.645/0.852  F1 0.840  18s
+  ep 24  train 0.133/0.949  val 0.757/0.829  F1 0.816  18s
+  ep 25  train 0.136/0.948  val 0.780/0.806  F1 0.796  17s
+  ep 26  train 0.123/0.951  val 0.720/0.824  F1 0.814  17s
+  ep 27  train 0.125/0.951  val 0.617/0.854  F1 0.841  18s
+  ep 28  train 0.131/0.951  val 0.679/0.844  F1 0.833  17s
+  ep 29  train 0.124/0.956  val 0.661/0.849  F1 0.838  17s
+  ep 30  train 0.117/0.957  val 0.785/0.804  F1 0.794  17s
+  best epoch 27: val acc 0.854, macro-F1 0.841, 8.8 min, peak VRAM 773 MB
+  S5          shift -8 m/s (-31 rows): drone recall 0.778 | all shifted: acc 0.834
+  S5          shift -6 m/s (-23 rows): drone recall 0.781 | all shifted: acc 0.835
+  S5          shift -4 m/s (-15 rows): drone recall 0.781 | all shifted: acc 0.834
+  S5          shift -2 m/s (-8 rows): drone recall 0.781 | all shifted: acc 0.826
+  S5          shift +0 m/s (+0 rows): drone recall 0.781 | all shifted: acc 0.827
+  S5          shift +2 m/s (+8 rows): drone recall 0.778 | all shifted: acc 0.834
+  S5          shift +4 m/s (+15 rows): drone recall 0.781 | all shifted: acc 0.840
+  S5          shift +6 m/s (+23 rows): drone recall 0.778 | all shifted: acc 0.842
+  S5          shift +8 m/s (+31 rows): drone recall 0.781 | all shifted: acc 0.840
+  S5_movers   shift -8 m/s (-31 rows): drone recall 0.820 | all shifted: acc 0.849
+  S5_movers   shift -6 m/s (-23 rows): drone recall 0.822 | all shifted: acc 0.847
+  S5_movers   shift -4 m/s (-15 rows): drone recall 0.817 | all shifted: acc 0.844
+  S5_movers   shift -2 m/s (-8 rows): drone recall 0.834 | all shifted: acc 0.848
+  S5_movers   shift +0 m/s (+0 rows): drone recall 0.840 | all shifted: acc 0.854
+  S5_movers   shift +2 m/s (+8 rows): drone recall 0.817 | all shifted: acc 0.850
+  S5_movers   shift +4 m/s (+15 rows): drone recall 0.817 | all shifted: acc 0.851
+  S5_movers   shift +6 m/s (+23 rows): drone recall 0.820 | all shifted: acc 0.854
+  S5_movers   shift +8 m/s (+31 rows): drone recall 0.817 | all shifted: acc 0.852
+  S5_noshift  shift -8 m/s (-31 rows): drone recall 0.793 | all shifted: acc 0.828
+  S5_noshift  shift -6 m/s (-23 rows): drone recall 0.811 | all shifted: acc 0.856
+  S5_noshift  shift -4 m/s (-15 rows): drone recall 0.805 | all shifted: acc 0.847
+  S5_noshift  shift -2 m/s (-8 rows): drone recall 0.790 | all shifted: acc 0.836
+  S5_noshift  shift +0 m/s (+0 rows): drone recall 0.858 | all shifted: acc 0.871
+  S5_noshift  shift +2 m/s (+8 rows): drone recall 0.799 | all shifted: acc 0.855
+  S5_noshift  shift +4 m/s (+15 rows): drone recall 0.778 | all shifted: acc 0.845
+  S5_noshift  shift +6 m/s (+23 rows): drone recall 0.808 | all shifted: acc 0.863
+  S5_noshift  shift +8 m/s (+31 rows): drone recall 0.790 | all shifted: acc 0.852
+
+Final baseline -> saved_models/baseline_cnn.pth = S5_movers (robust macro-F1 0.836); candidates {'S5': 0.8202511909103856, 'S5_movers': 0.8362612264764947, 'S5_noshift': 0.8348697552519986}
+
+Step | val acc | val macro-F1 | params | min | peak VRAM MB
+S1           | 0.880 | 0.860 | 306,147 | 2.5 | 717
+S2           | 0.872 | 0.855 | 306,195 | 3.0 | 316
+S3           | 0.893 | 0.877 | 389,667 | 5.2 | 772
+S4_leakyrelu | 0.878 | 0.860 | 389,667 | 3.6 | 662
+S4_elu       | 0.883 | 0.868 | 389,667 | 4.9 | 662
+S4_gelu      | 0.880 | 0.863 | 389,667 | 3.6 | 846
+S5a          | 0.887 | 0.870 | 389,667 | 5.2 | 662
+S5           | 0.827 | 0.813 | 389,667 | 6.5 | 662
+S5_movers    | 0.854 | 0.841 | 389,667 | 8.8 | 773
+S5_noshift   | 0.871 | 0.856 | 389,667 | 8.7 | 663

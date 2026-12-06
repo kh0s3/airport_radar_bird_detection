@@ -18,7 +18,7 @@ data/synthetic/*
 *.tar.gz
 
 # Model checkpoints are large; keep only the final demo weights if needed
-saved_models/*.pth
+saved_models/**
 !saved_models/.gitkeep
 
 # Secrets and local config

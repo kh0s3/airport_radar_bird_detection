@@ -1,0 +1,12 @@
+AE data: train 5164, val 1098 (known classes), anomaly 720
+  ep 10 train MSE 0.00123  val MSE 0.00134
+  ep 20 train MSE 0.00079  val MSE 0.00077
+  ep 30 train MSE 0.00065  val MSE 0.00064
+  ep 40 train MSE 0.00059  val MSE 0.00060
+  ep 50 train MSE 0.00053  val MSE 0.00050
+  ep 60 train MSE 0.00050  val MSE 0.00050
+AE: 60 epochs, 29 s, peak VRAM 242 MB
+autoencoder (reconstruction MSE)     AUROC 0.574  detection 0.001  (walk 0.003, run 0.000)  false alarms 0.050
+CNN softmax (1 - max p)              AUROC 0.711  detection 0.143  (walk 0.103, run 0.188)  false alarms 0.050
+feature kNN (S3, k=10)               AUROC 0.873  detection 0.408  (walk 0.326, run 0.500)  false alarms 0.050
+feature Mahalanobis (S3)             AUROC 0.765  detection 0.179  (walk 0.142, run 0.221)  false alarms 0.050
