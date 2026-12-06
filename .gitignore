@@ -14,6 +14,8 @@ data/synthetic/*
 *.hdf5
 *.npy
 *.npz
+# small curated demo samples are tracked
+!demo/samples/*.npz
 *.zip
 *.tar.gz
 
@@ -29,3 +31,6 @@ kaggle.json
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Teams submission folder: deck + zips (built by scripts/build_presentation.py and package_submission.py)
+submission/

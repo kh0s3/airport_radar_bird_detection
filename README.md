@@ -19,7 +19,8 @@
 | **Flocks / unseen species** | real mixed flock 15/15 correct; ravens (never seen in training) 94% correct |
 | **Unknown objects** | kNN distance on CNN features: AUROC 0.873 (validation); flags 41% of unseen people at ~9% false alarms on test; a convolutional autoencoder failed (AUROC 0.574) |
 | **Hardware** | laptop RTX 3050 (4 GB), mixed precision, peak VRAM ≤ 846 MB; ≈ 76 GPU-minutes of training in total |
-| **Deliverable** | [MIAI504_Radar_Project.ipynb](MIAI504_Radar_Project.ipynb): executed end to end in 17 s from saved checkpoints |
+| **Deliverables** | [MIAI504_Radar_Project.ipynb](MIAI504_Radar_Project.ipynb) (executed end to end in 17 s); `submission/`: 13-slide deck `MIAI504_Presentation.pptx` + `submission_package_light.zip` (103.5 MB) / `submission_package_full.zip` (286.5 MB) |
+| **Live demo** | `.venv\Scripts\python -m streamlit run demo\app_demo.py` → http://127.0.0.1:8501 (offline, local only): 10 unseen scenarios, radial-velocity slider, live flock merger |
 
 | Model (test split, 1,081 spectrograms) | Accuracy | Macro-P | Macro-R | **Macro-F1** |
 |---|---|---|---|---|
@@ -617,7 +618,94 @@ VS Code's notebook editor (with the `.venv` kernel) also works.
 
 ---
 
-## 9. Project Structure
+## 9. Live Classroom Demo, Presentation and Submission (Phase 6)
+
+### 9.1 The demo ([demo/](demo/), guide: [demo/README_DEMO.md](demo/README_DEMO.md))
+
+A Streamlit app that runs the whole pipeline live on unseen radar samples: raw STFT power → CV enhancement → fine-tuned ResNet50 → kNN unknown-object gate → airport action.
+
+```bash
+.venv\Scripts\python -m streamlit run demo\app_demo.py      # from the project root
+demo\run_demo.bat                                            # or double-click (opens the browser)
+```
+Then open **http://127.0.0.1:8501**. Streamlit is started as a Python module because Windows Application Control blocks the `.exe` launchers inside `.venv`. `.streamlit/config.toml` (root and `demo/`) keeps the demo **offline and local**: bound to `127.0.0.1` only (no network URL), no usage statistics, headless (no first-run e-mail prompt), file watcher off (it crashes on PyTorch modules).
+
+| Screen element | Content |
+|---|---|
+| Action banner | **BIRD / FLOCK DETECTED** → acoustic bird cannons + runway strobes · **DRONE INCURSION DETECTED** → perimeter security + counter-UAS · **STATIC / TRASH CLUTTER** → suppress the false alarm · **UNKNOWN ANOMALY FLAGGED** → camera inspection. Also shows which stage decided and what the classifier alone said |
+| 1 · CV preprocessing | raw dB vs. log / gamma / alpha-enhanced spectrogram + pixel histograms |
+| 2 · Prediction and gate | ResNet50 probabilities, kNN score vs τ = 0.01575, baseline and S3 probabilities |
+| 3 · Moving-target test | P(drone) of ResNet50, baseline and S3 for the input shifted from −8 to +8 m/s |
+| Controls | **two modes only** (no external uploads): 10 curated scenarios · **live dual-bird merger** (choose two birds, Doppler offset, time offset, α); **radial-velocity slider** (exact Doppler roll) in both |
+
+**Curated unseen samples** ([demo/samples/](demo/samples/), 233 KB, raw 128 × 49 power + metadata, chosen by explicit rules in [demo/export_samples.py](demo/export_samples.py)): seagull, pigeon, black-headed gull, real mixed flock, hovering drone (DJI Mavic 2 Pro), second drone (DJI Matrice 200 V2), corner reflector, wind-blown trash, running person (flagged unknown), walking person (missed: honest limitation).
+
+**What the hovering drone shows live:** at 0 m/s all three models say *drone*; shifted to any speed between −8 and +8 m/s the fine-tuned ResNet50 stays at P(drone) ≥ 0.90, the baseline at 0.55–0.92, while the S3 CNN (no Doppler augmentation) falls to 0.04–0.40 at most speeds.
+
+**Finding from the live merger:** the classifier labels every synthetic two-bird overlay *bird* (98–100%), but the unknown gate often fires on them: its feature space comes from S3, which was trained without the merge augmentation. Real recorded flocks and two birds at clearly different speeds pass. The app explains this on screen. It is the invariance-vs-novelty trade-off of §7.11 made visible; the default merger setting (seagull + gull, +3 m/s) passes the full pipeline.
+
+**Verification** ([demo/test_demo.py](demo/test_demo.py)): Streamlit `AppTest` drives the app headlessly from the repo root **and** from `demo/` through all 10 scenarios (each decision checked), the velocity slider (drone stays DRONE at ±4 and ±8 m/s) and the merger, and checks that exactly two modes and no uploader exist; two real servers (`python -m streamlit run`, from both directories) must answer the `/_stcore/health` check and listen on 127.0.0.1 only.
+
+### 9.2 Classroom presentation ([scripts/build_presentation.py](scripts/build_presentation.py))
+
+A 13-slide 16:9 deck generated with **python-pptx**: `submission/MIAI504_Presentation.pptx` (1.4 MB), timed for **≈ 11 minutes of slides + a 4-minute live demo = 15 minutes**, with speaker notes on every slide (timings and the exact switch to the demo on slide 12).
+
+```bash
+.venv\Scripts\python scripts\build_presentation.py        # build the deck
+.venv\Scripts\python scripts\build_presentation.py --qa   # + render with PowerPoint and check layout
+```
+
+| # | Slide | Visual |
+|---|---|---|
+| 1 | Title (MIAI 504, Dr. Zein Al Abidin Ibrahim, [Student Name]) | three unseen enhanced spectrograms |
+| 2 | The airport perimeter problem | micro-Doppler physics table, Doppler formula |
+| 3 | End-to-end system architecture | native flow diagram: radar IQ → STFT → CV enhancement → two-model decision → airport action |
+| 4 | Dataset and a leak-free split | fig01, fig02 |
+| 5 | STFT and CV enhancement (−70% noise floor, +25% contrast) | fig04, aggregate histograms |
+| 6 | Geometric CV and domain adaptation | fig06, fig07 |
+| 7 | Step-by-step models and course concepts | native diagram S1 → S3 → S5_movers → ResNet50 A → B + S3 kNN gate, fig12 |
+| 8 | Discovery 1: the hovering-drone shortcut (0.905 → 0.704) | fig13 |
+| 9 | Discovery 2: unknown objects (autoencoder 0.574 vs kNN 0.873) | fig15 |
+| 10 | Hyperparameter tuning and ResNet50 transfer learning | fig17, fig16 |
+| 11 | Final held-out test results (0.887 acc, 0.882 macro-F1) + honest limits | fig18 |
+| 12 | Live demo transition: the four airport actions + launch command | colour-coded action cards |
+| 13 | Conclusions and questions | takeaway cards |
+
+**Design:** navy-dominant palette of `src/plot_style.py`; dark title, demo and closing slides; Cambria titles and Calibri text (≥ 14 pt in diagrams, 16–22 pt body, 32 pt titles); rounded tinted cards with number badges as the motif; at most 4–5 short bullets per slide.
+
+**QA** (`--qa`): (1) python-side geometry check: every shape inside the slide margins, and any overlap must be full containment in its card; (2) the deck is opened in **PowerPoint via COM**, every text frame's rendered text height is measured against its box, real table heights are read back, the overlap check is re-run on that rendered geometry, and every slide is exported to PNG for visual inspection; (3) `validate.py` schema / relationship check. Final result: **no text overflow, no overlaps, all validations passed**, speaker notes on all 13 slides.
+
+### 9.3 Teams submission folder ([scripts/package_submission.py](scripts/package_submission.py))
+
+The specification asks for the notebook plus "any additional resources or datasets used in a separate folder". Everything to upload is built inside `submission/` (git-ignored):
+
+```bash
+.venv\Scripts\python scripts\build_presentation.py     # submission/MIAI504_Presentation.pptx
+.venv\Scripts\python scripts\package_submission.py     # both zips (--light-only / --full-only)
+```
+
+| File | Size | Content |
+|---|---|---|
+| `submission/MIAI504_Presentation.pptx` | 1.4 MB | the classroom deck |
+| `submission/submission_package_light.zip` | **103.5 MB** | notebook + `resources/` (code, figures, demo, checkpoints), no dataset |
+| `submission/submission_package_full.zip` | **286.5 MB** | identical + `resources/data/processed/spectrograms.npz` (self-contained) |
+
+```
+submission_package_*.zip
+├── MIAI504_Radar_Project.ipynb   # executed notebook (all outputs embedded), at the zip root
+├── PACKAGE_README.md             # what is where, how to re-run
+└── resources/
+    ├── src/ scripts/ demo/ outputs/ .streamlit/
+    ├── README.md TASK.md requirements.txt
+    ├── saved_models/   resnet50_finetuned.pth, baseline_cnn.pth, tuned_cnn.pth, anomaly_knn.pt, phase3/S3.pth
+    └── data/processed/ build_report.json (+ spectrograms.npz in the full package)
+```
+
+Tested: the **full zip, extracted to a fresh folder**, re-executes the notebook with 0 errors (39 code cells, `src` imported from the package's own `resources/src`), and the demo core runs from `resources/demo`. The ResNet50 checkpoint is 94 of the 103.5 MB; the processed dataset adds 177 MB (it is already compressed, so zipping barely shrinks it).
+
+---
+
+## 10. Project Structure
 
 ```
 airport_radar_bird_detection/
@@ -643,21 +731,30 @@ airport_radar_bird_detection/
 │   ├── verify_env.py               # GPU / library check
 │   ├── verify_phase3.py / verify_phase4.py / verify_phase5.py   # recompute saved models' metrics
 │   ├── build_notebook.py           # generates MIAI504_Radar_Project.ipynb
+│   ├── build_presentation.py       # 13-slide deck (python-pptx) + PowerPoint-rendered QA
+│   ├── package_submission.py       # submission/ light + full zips
 │   ├── download_data.py            # partial range-request download from Zenodo
 │   └── explore_and_preprocess.py   # build dataset, dataset card, all Phase 2 figures
+├── demo/                         # classroom live demo (tracked in Git)
+│   ├── app_demo.py               # Streamlit app
+│   ├── demo_core.py              # model loading, preprocessing, decision logic
+│   ├── samples/                  # 10 curated unseen samples (.npz) + manifest.json
+│   ├── export_samples.py, test_demo.py, run_demo.bat, README_DEMO.md
+│   └── .streamlit/config.toml
+├── .streamlit/config.toml        # headless Streamlit, file watcher off
 ├── outputs/
 │   ├── figures/        # fig01-fig11 (exploration + preprocessing), fig12-fig15 (Phase 3), fig16-fig17 (Phase 4), fig18-fig22 (Phase 5 test)
 │   ├── histograms/     # before/after pixel histograms
 │   └── metrics/        # dataset_card.json, histogram_stats.json, phase3/ (run histories, diagnostic, anomaly), tuning_results, transfer_results, model_comparison, test_evaluation, test_summary, test_sublabels
 ├── saved_models/       # baseline_cnn, tuned_cnn, resnet50_{frozen,finetuned}.pth, anomaly_ae.pth, anomaly_knn.pt, phase3/ (git-ignored)
 ├── MIAI504_Radar_Project.ipynb   # executed submission notebook
-├── app_demo.py                   (Phase 6)
+├── submission/                  # Teams upload: deck + light/full zips (git-ignored)
 ├── TASK.md, README.md, requirements.txt
 ```
 
 ---
 
-## 10. Results Log
+## 11. Results Log
 
 | Phase | Model | Result (validation split unless marked TEST) | Notes |
 |---|---|---|---|
@@ -671,3 +768,4 @@ airport_radar_bird_detection/
 | 5 | **TEST: ResNet50 fine-tuned** | **acc 0.887, macro-P 0.875, macro-R 0.890, macro-F1 0.882** | held-out recordings; worst shifted-drone F1 0.850 |
 | 5 | TEST: baseline CNN / tuned CNN | macro-F1 0.849 / 0.835 | test ≈ validation for every model |
 | 5 | TEST: two-stage pipeline (ResNet50 + kNN gate) | 40.7% unknowns flagged, 8.7% false unknowns, 4-way acc 0.655 | known accuracy 0.887 → 0.820 |
+| 6 | Live demo (10 unseen scenarios) | every scenario decided as expected; hovering drone stays DRONE at ±8 m/s (ResNet50 P ≥ 0.90, S3 0.04–0.40) | `demo/test_demo.py`: all checks pass |

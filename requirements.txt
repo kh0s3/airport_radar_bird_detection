@@ -17,3 +17,4 @@ ipykernel
 nbconvert
 kaggle
 requests
+python-pptx

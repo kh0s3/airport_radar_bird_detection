@@ -61,7 +61,8 @@ from pathlib import Path
 import numpy as np, pandas as pd, torch, cv2
 from IPython.display import Image, display, Markdown, Code
 
-ROOT = Path.cwd()
+# project root: this folder (repository) or ./resources (submission package)
+ROOT = next(p for p in (Path.cwd(), Path.cwd() / "resources", Path.cwd().parent) if (p / "src" / "config.py").exists())
 sys.path.insert(0, str(ROOT))
 from src import dataset_loader as dl, cv_preprocessing as cv, radar_sim as sim, models
 from src.config import CLASSES, set_seed, get_device

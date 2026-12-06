@@ -1,0 +1,17 @@
+# Streamlit settings for the classroom demo (offline, local only).
+# address 127.0.0.1: bind to the loopback interface only, so no network URL is exposed
+# headless: no first-run e-mail prompt in the console (the launcher opens the browser itself)
+# gatherUsageStats false: no telemetry calls
+# fileWatcherType none: Streamlit's module watcher is known to crash when it inspects PyTorch
+[server]
+address = "127.0.0.1"
+port = 8501
+headless = true
+fileWatcherType = "none"
+
+[browser]
+serverAddress = "127.0.0.1"
+gatherUsageStats = false
+
+[theme]
+base = "light"
