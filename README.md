@@ -8,6 +8,27 @@
 
 ---
 
+## Results at a Glance
+
+| | |
+|---|---|
+| **Task** | classify airport-perimeter radar targets from 77 GHz micro-Doppler spectrograms: **bird / drone / clutter**, and flag **unknown objects** |
+| **Data** | Zenodo 5845259 (real 77 GHz FMCW IQ): 6,863 real + 1,200 physics-simulated spectrograms, split **by recording** (no leakage); 720 human recordings kept as unseen unknowns |
+| **Best classifier** | **ResNet50 (ImageNet), fine-tuned `layer3` + `layer4`**: held-out **test accuracy 0.887, macro-F1 0.882** (custom CNN: 0.852 / 0.849) |
+| **Robustness** | drones shifted to ±4 / ±8 m/s: worst-case test drone F1 0.850, macro-F1 0.862 (hovering-drone shortcut found and fixed) |
+| **Flocks / unseen species** | real mixed flock 15/15 correct; ravens (never seen in training) 94% correct |
+| **Unknown objects** | kNN distance on CNN features: AUROC 0.873 (validation); flags 41% of unseen people at ~9% false alarms on test; a convolutional autoencoder failed (AUROC 0.574) |
+| **Hardware** | laptop RTX 3050 (4 GB), mixed precision, peak VRAM ≤ 846 MB; ≈ 76 GPU-minutes of training in total |
+| **Deliverable** | [MIAI504_Radar_Project.ipynb](MIAI504_Radar_Project.ipynb): executed end to end in 17 s from saved checkpoints |
+
+| Model (test split, 1,081 spectrograms) | Accuracy | Macro-P | Macro-R | **Macro-F1** |
+|---|---|---|---|---|
+| Baseline custom CNN (S5_movers, built step by step) | 0.852 | 0.844 | 0.858 | 0.849 |
+| Tuned custom CNN (successive-halving search) | 0.846 | 0.842 | 0.831 | 0.835 |
+| **ResNet50 fine-tuned (transfer learning)** | **0.887** | **0.875** | **0.890** | **0.882** |
+
+---
+
 ## 1. Problem Statement
 
 Airports sit next to landfills, waste-transfer stations and uncovered trash bins. Food waste attracts large flocks of **seagulls** and **pigeons**, which then cross runways and approach paths. Bird strikes damage engines and windshields, and the risk is highest at low altitude during take-off and landing. At the same time, small **commercial drones** are a growing perimeter threat, and **wind-blown trash** (plastic bags, sheets) produces false alarms.
@@ -500,7 +521,103 @@ Same protocol as §7.5 (kNN, $k = 10$, threshold = 95th percentile of validation
 
 ---
 
-## 8. Project Structure
+## 8. Final Test-Set Evaluation and Deployment Pipeline (Phase 5)
+
+The **test split** (1,081 spectrograms from 34 recordings: 27 real + 7 simulated groups, none in train or validation) was evaluated **once**, after every choice had been fixed on validation, by [src/evaluate.py](src/evaluate.py). Evaluation uses deterministic cuDNN kernels, so the numbers reproduce bit for bit (script = notebook = [scripts/verify_phase5.py](scripts/verify_phase5.py)).
+
+**Test composition.** bird 521 (seagull 199, black-headed gull 80, raven 17, real mixed flock 15, simulated flock 150, simulated pigeon 60), drone 320 (D1 80, D2 60, D3 60, D6 120), clutter 240 (corner reflector). Two notes: no real pigeon or wind-blown-trash recording landed in test (the single real pigeon recording is in validation), and **ravens appear only in test**, an unseen bird species.
+
+### 8.1 Overall test results
+
+| Model | Accuracy | Macro-precision | Macro-recall | **Macro-F1** | (Val macro-F1) | F1 bird | F1 drone | F1 clutter | Worst shifted-drone F1 | Worst shifted macro-F1 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline CNN (S5_movers) | 0.852 | 0.844 | 0.858 | 0.849 | 0.841 | 0.851 | **0.907** | 0.788 | **0.858** | 0.825 |
+| Tuned custom CNN | 0.846 | 0.842 | 0.831 | 0.835 | 0.831 | 0.874 | 0.841 | 0.790 | 0.803 | 0.817 |
+| **ResNet50 fine-tuned** | **0.887** | **0.875** | **0.890** | **0.882** | 0.877 | **0.903** | 0.889 | **0.854** | 0.850 | **0.862** |
+
+One-vs-rest test ROC-AUC (ResNet50): bird 0.981, drone 0.987, clutter 0.980; average precision 0.978 / 0.974 / 0.949. Confusion matrices: [fig18](outputs/figures/fig18_test_confusion_matrices.png); ROC and PR curves: [fig19](outputs/figures/fig19_test_roc_pr.png). Tables: [test_summary.csv](outputs/metrics/test_summary.csv), [test_evaluation.json](outputs/metrics/test_evaluation.json).
+
+ResNet50 confusion matrix (rows = true bird / drone / clutter; columns = predicted): `[[455, 20, 46], [29, 291, 0], [3, 24, 213]]`.
+
+- **No overfitting to validation:** test ≈ validation for every model (ResNet50 0.882 vs 0.877; baseline 0.849 vs 0.841).
+- **Transfer learning gives the best classifier:** +3.3 macro-F1 points over the step-by-step CNN, best bird and clutter F1, and the best worst-case macro-F1 with shifted drones.
+- **The baseline keeps the best drone F1** (0.907 vs 0.889) and shifted-drone F1 (0.858 vs 0.850): ResNet50 labels 24 corner-reflector samples "drone", lowering its drone precision (0.869 vs 0.928).
+- **The hovering-shortcut fix holds on unseen recordings:** test drone F1 stays 0.85–0.89 when every test drone flies at ±4 to ±8 m/s ([fig22](outputs/figures/fig22_test_sublabels_shift.png)).
+
+### 8.2 Sub-labels: flocks, pigeons, an unseen species
+
+| Test sub-label | n | Baseline | Tuned | **ResNet50** | Note |
+|---|---|---|---|---|---|
+| seagull | 199 | 0.985 | 0.975 | 0.935 | |
+| black-headed gull | 80 | 0.988 | 0.988 | 0.963 | |
+| **seagull + black-headed gull** | 15 | 1.000 | 1.000 | **1.000** | real mixed flock |
+| raven | 17 | 0.824 | 0.824 | **0.941** | species never seen in training |
+| simulated flock | 150 | 0.533 | 0.680 | 0.720 | physics-simulated |
+| simulated pigeon | 60 | 0.783 | 0.900 | 0.883 | no real pigeon in test |
+| D1 DJI Matrice 200 V2 | 80 | 1.000 | 1.000 | 1.000 | |
+| D2 DJI Mavic 2 Pro | 60 | 0.750 | 0.667 | 0.733 | |
+| D3 DJI Phantom 3 | 60 | 0.683 | 0.650 | **0.833** | |
+| D6 Syma X23W | 120 | 0.983 | 0.992 | 0.975 | |
+| corner reflector (clutter) | 240 | 0.858 | 0.746 | **0.888** | |
+
+Recall = fraction assigned to the correct class ([test_sublabels.csv](outputs/metrics/test_sublabels.csv)).
+
+### 8.3 Error analysis ([fig21](outputs/figures/fig21_error_analysis.png))
+
+ResNet50 makes 122 errors on 1,081 test spectrograms. The most confident ones fall into three groups:
+1. **Strong corner-reflector returns (≈ 70 dB SNR) → "drone"** (7 of the 12 most confident errors). The scanning beam modulates a very strong static target and creates symmetric Doppler sidebands at ±5 and ±10 m/s that look like rotor flashes. Remedy: an amplitude/SNR feature or CFAR pre-filtering; real airport clutter is far weaker than a 100 m² reflector.
+2. **Simulated flock → "clutter"** (4 of 12). Dense simulated flocks smear into broad bands resembling the simulated wind-blown trash, an overlap between two simulators. Real flocks are classified perfectly (15/15).
+3. **Weak drones (≈ 14 dB SNR) → "bird"**: the rotor flashes are buried in noise.
+
+### 8.4 The complete two-stage airport pipeline
+
+ResNet50 classifies each spectrogram; the **kNN unknown-object gate** (S3 CNN features, k = 10, threshold 0.0158 fixed on validation) overrides the decision with **"unknown"** when a target is far from every training example. Evaluated on the 1,081 test targets **and the 720 unseen human recordings** ([fig20](outputs/figures/fig20_two_stage_pipeline.png)):
+
+| Metric | Value |
+|---|---|
+| Unknown objects (humans) flagged | **40.7%** (walking 32.4%, running 50.0%) |
+| Known test targets wrongly flagged "unknown" | 8.7% (bird 9.8%, drone 0.0%, clutter 17.9%) |
+| Known-class accuracy: classifier alone → with the gate | 0.887 → 0.820 |
+| 4-way accuracy / macro-F1 (bird, drone, clutter, unknown) | 0.655 / 0.669 |
+| Gate AUROC (test known vs humans) | 0.833 |
+| Humans *without* the gate would be called | bird 48%, clutter 42%, drone 10% |
+
+**Interpretation.** Without a gate, every person at the fence would be reported as a bird, clutter or a drone. The gate catches 41% of them but costs 6.7 points of known-class accuracy, and its false-alarm rate on test (8.7%) is above the 5% calibrated on validation. **Caveat:** the same 720 humans were used in Phase 3 to *choose* the detector (autoencoder vs kNN, S3 vs ResNet50 features), so these unknown-detection numbers are slightly optimistic.
+
+| Pipeline output | Airport action |
+|---|---|
+| bird (single or flock) | trigger the perimeter bird deterrent in that sector; log for wildlife-hazard management |
+| drone | alert security / counter-UAS team with sector and time |
+| clutter | suppress the alarm |
+| unknown | operator checks the camera feed |
+
+### 8.5 The submission notebook
+
+[MIAI504_Radar_Project.ipynb](MIAI504_Radar_Project.ipynb) is built by [scripts/build_notebook.py](scripts/build_notebook.py) (67 cells: 28 markdown, 39 code, 23 embedded figures) and executed end to end in **17 s** from the saved checkpoints. Its sections follow the specification's steps and grading criteria:
+
+| Notebook section | Content | Criterion |
+|---|---|---|
+| 1. Problem statement | airport perimeter context, Doppler / micro-Doppler physics | |
+| 2. Dataset selection & exploration | dataset card, smart download, class/split tables, sample grid, Doppler profiles, SNR | 10% |
+| 3. Preprocessing & CV pipeline | cleaning, leakage check (asserted), STFT (verified vs SciPy), simulator, log/gamma/alpha enhancement + histograms, 3×3 affine (verified vs OpenCV), flock merger, domain adaptation, z-score | 20% |
+| 4. Step-by-step model creation & course integration | architectures + parameter counts, S1→S5 table, learning curves, activation study, hovering-drone shortcut, autoencoder vs kNN | 20% + 10% |
+| 5. Hyperparameter tuning | 8-trial successive-halving table, main effects, final retrain, honest comparison | 20% |
+| 6. Transfer learning | Lecture 05 conditions, Stage A vs B, trainable parameters, curves, four-model comparison | 15% |
+| 7. Test evaluation & interpretation | **live** classification report from the checkpoint (asserted equal to the logged JSON), confusion matrices, ROC/PR, sub-labels, error analysis, two-stage pipeline, airport actions | 5% |
+| 8. Conclusions | challenges & solutions table, limitations, reproduction commands, references | |
+
+**Running the notebook on this laptop.** Windows Application Control blocks the unsigned `jupyter.exe` launchers inside `.venv` (`WinError 4551`), so use the module form:
+```bash
+.venv\Scripts\python scripts\build_notebook.py
+.venv\Scripts\python -m nbconvert --to notebook --execute --inplace MIAI504_Radar_Project.ipynb
+```
+VS Code's notebook editor (with the `.venv` kernel) also works.
+
+**Submission package.** The specification asks for "any additional resources or datasets used in a separate folder". The notebook needs `data/processed/` (spectrograms, 177 MB), `saved_models/` (checkpoints) and `outputs/`, which are git-ignored because of their size; they must be shipped alongside the notebook (or regenerated with the reproduce commands in the notebook's section 8).
+
+---
+
+## 9. Project Structure
 
 ```
 airport_radar_bird_detection/
@@ -521,35 +638,36 @@ airport_radar_bird_detection/
 │   ├── tune.py               # successive-halving hyperparameter search + final retrain
 │   ├── transfer.py           # ResNet50 Stage A (frozen) / Stage B (fine-tuned) + kNN test
 │   ├── compare_models.py     # four-model comparison table and fig16
-│   └── evaluate.py           (Phase 5)
+│   └── evaluate.py           # Phase 5 held-out test evaluation, two-stage pipeline, fig18-fig22
 ├── scripts/
 │   ├── verify_env.py               # GPU / library check
-│   ├── verify_phase3.py / verify_phase4.py   # recompute saved models' metrics
+│   ├── verify_phase3.py / verify_phase4.py / verify_phase5.py   # recompute saved models' metrics
+│   ├── build_notebook.py           # generates MIAI504_Radar_Project.ipynb
 │   ├── download_data.py            # partial range-request download from Zenodo
 │   └── explore_and_preprocess.py   # build dataset, dataset card, all Phase 2 figures
 ├── outputs/
-│   ├── figures/        # fig01-fig11 (exploration + preprocessing), fig12-fig15 (Phase 3), fig16-fig17 (Phase 4)
+│   ├── figures/        # fig01-fig11 (exploration + preprocessing), fig12-fig15 (Phase 3), fig16-fig17 (Phase 4), fig18-fig22 (Phase 5 test)
 │   ├── histograms/     # before/after pixel histograms
-│   └── metrics/        # dataset_card.json, histogram_stats.json, phase3/ (run histories, diagnostic, anomaly), tuning_results, transfer_results, model_comparison
+│   └── metrics/        # dataset_card.json, histogram_stats.json, phase3/ (run histories, diagnostic, anomaly), tuning_results, transfer_results, model_comparison, test_evaluation, test_summary, test_sublabels
 ├── saved_models/       # baseline_cnn, tuned_cnn, resnet50_{frozen,finetuned}.pth, anomaly_ae.pth, anomaly_knn.pt, phase3/ (git-ignored)
-├── MIAI504_Radar_Project.ipynb   (Phase 5)
+├── MIAI504_Radar_Project.ipynb   # executed submission notebook
 ├── app_demo.py                   (Phase 6)
 ├── TASK.md, README.md, requirements.txt
 ```
 
 ---
 
-## 9. Results Log
+## 10. Results Log
 
-| Phase | Model | Validation result | Notes |
+| Phase | Model | Result (validation split unless marked TEST) | Notes |
 |---|---|---|---|
 | 3 | Custom CNN S3 (best plain) | acc 0.893, macro-F1 0.877 | relies partly on the hovering-drone shortcut (drone recall 0.905 → 0.704 when shifted) |
 | 3 | **Custom CNN S5_movers (final baseline)** | acc 0.854, macro-F1 0.841, robust macro-F1 0.836 | worst-case drone recall 0.817 over ±8 m/s |
 | 3 | Unknown-object detector (feature kNN, S3) | AUROC 0.873, 41% humans detected at 5% false alarms | autoencoder AUROC only 0.574 |
-
 | 4 | Tuned custom CNN (T1: Adam, lr 1e-3, dropout 0.2, batch 32) | acc 0.847, macro-F1 0.831, worst shifted macro-F1 0.830 | no gain over the baseline (within noise) |
 | 4 | ResNet50 frozen (Stage A, 6,147 trainable) | acc 0.816, macro-F1 0.805, worst shifted macro-F1 0.791 | transfer works even with a linear head |
 | 4 | **ResNet50 fine-tuned (Stage B, layer3 + layer4)** | **acc 0.884, macro-F1 0.877, worst shifted macro-F1 0.864** | **best classifier**; worst shifted-drone F1 0.839 |
 | 4 | kNN unknown-object detector on ResNet50 features | AUROC 0.688 (fine-tuned) / 0.728 (ImageNet) | S3 features stay best (0.873) |
-
-*Phase 5 (test-set evaluation) results will be appended here.*
+| 5 | **TEST: ResNet50 fine-tuned** | **acc 0.887, macro-P 0.875, macro-R 0.890, macro-F1 0.882** | held-out recordings; worst shifted-drone F1 0.850 |
+| 5 | TEST: baseline CNN / tuned CNN | macro-F1 0.849 / 0.835 | test ≈ validation for every model |
+| 5 | TEST: two-stage pipeline (ResNet50 + kNN gate) | 40.7% unknowns flagged, 8.7% false unknowns, 4-way acc 0.655 | known accuracy 0.887 → 0.820 |

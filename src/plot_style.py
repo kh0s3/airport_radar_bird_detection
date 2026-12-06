@@ -4,9 +4,12 @@ Class colours follow a fixed categorical order (bird, drone, clutter), validated
 colour-vision deficiency; the anomaly/unknown set is neutral grey and always labelled.
 Spectrograms use a single-hue sequential ramp (light = low power, dark = high power).
 """
+import sys
+
 import matplotlib
 
-matplotlib.use("Agg")
+if "ipykernel" not in sys.modules:      # scripts: render to files only; notebooks keep inline plots
+    matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 

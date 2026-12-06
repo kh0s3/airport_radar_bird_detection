@@ -1,0 +1,4 @@
+model,accuracy,macro_precision,macro_recall,macro_f1,val_macro_f1,f1_bird,f1_drone,f1_clutter,worst_shift_drone_f1,worst_shift_macro_f1
+Baseline CNN (S5_movers),0.8520,0.8440,0.8577,0.8487,0.8409,0.8509,0.9073,0.7878,0.8581,0.8249
+Tuned custom CNN,0.8464,0.8416,0.8312,0.8352,0.8313,0.8740,0.8411,0.7903,0.8031,0.8168
+ResNet50 fine-tuned,0.8871,0.8751,0.8901,0.8817,0.8767,0.9028,0.8885,0.8537,0.8499,0.8624

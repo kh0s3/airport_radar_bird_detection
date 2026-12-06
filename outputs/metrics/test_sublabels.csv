@@ -1,0 +1,12 @@
+sublabel,class,n,note,recall_Baseline CNN (S5_movers),recall_Tuned custom CNN,recall_ResNet50 fine-tuned
+CR,clutter,240,,0.8583,0.7458,0.8875
+D1,drone,80,,1.0000,1.0000,1.0000
+D2,drone,60,,0.7500,0.6667,0.7333
+D3,drone,60,,0.6833,0.6500,0.8333
+D6,drone,120,,0.9833,0.9917,0.9750
+black-headed gull,bird,80,,0.9875,0.9875,0.9625
+raven,bird,17,species never seen in training,0.8235,0.8235,0.9412
+seagull,bird,199,,0.9849,0.9749,0.9347
+seagull and black-headed gull,bird,15,real mixed flock,1.0000,1.0000,1.0000
+sim_flock,bird,150,physics-simulated flock,0.5333,0.6800,0.7200
+sim_pigeon,bird,60,physics-simulated pigeon (no real pigeon in test),0.7833,0.9000,0.8833

@@ -1,0 +1,5 @@
+Baseline CNN (S5_movers)   acc 0.852  macro P 0.844  R 0.858  F1 0.849  | worst shifted-drone F1 0.858
+Tuned custom CNN           acc 0.846  macro P 0.842  R 0.831  F1 0.835  | worst shifted-drone F1 0.803
+ResNet50 fine-tuned        acc 0.887  macro P 0.875  R 0.890  F1 0.882  | worst shifted-drone F1 0.850
+Two-stage pipeline: 4-way acc 0.655, unknown detection 0.407, false-unknown on known 0.087, known acc 0.887 -> 0.820
+Saved outputs/metrics/test_evaluation.json, test_summary.csv, test_sublabels.csv and fig18-fig22
